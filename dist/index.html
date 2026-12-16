@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <title>Torus · Texture Lab</title>
+  <link rel="icon" type="image/png" href="torus-logo-black.png">
+  <link rel="icon" type="image/png" href="torus-logo-white.png" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<svg class="icon-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18m-6-10 3-3m-3 7 3-3"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.4"/><path d="m4 18 5-5 4 3 3-6 5 7"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 15h4l3-7 4 11 3-8 2 4h2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+  <symbol id="i-depth" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6M6 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-region" viewBox="0 0 24 24"><path d="M4 15c2-6 6-9 9-8s3 4 6 3M4 15c3 3 7 4 10 2s4-5 5-7"/><circle cx="9" cy="12" r="1.2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+
+  <symbol id="t-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3m-3 15-3-3m3 3 3-3M3 12l3-3m-3 3 3 3m15-3-3-3m3 3-3 3"/></symbol>
+  <symbol id="t-hand" viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4 14.5a1.6 1.6 0 0 1 2.5-2L8 14"/></symbol>
+  <symbol id="t-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></symbol>
+  <symbol id="t-subject" viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/><path d="M8.5 15.5c.5-3 1.7-6 3.5-7.5 1.8 1.5 3 4.5 3.5 7.5"/><circle cx="12" cy="7" r="1"/></symbol>
+  <symbol id="t-wand" viewBox="0 0 24 24"><path d="m4 20 10-10m2-6v3m0 4v3m-5-5h3m4 0h3m-3.5-3.5 1.5-1.5m-1.5 6.5 1.5 1.5"/></symbol>
+  <symbol id="t-band" viewBox="0 0 24 24"><path d="M3 18c3-6 6-9 9-9s6 3 9 9"/><path d="M7 18c2-4 3.5-5.5 5-5.5s3 1.5 5 5.5"/></symbol>
+  <symbol id="t-brush" viewBox="0 0 24 24"><path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2zM5 19c-1 1-2 1-2 1s0-1 1-2"/></symbol>
+  <symbol id="t-eraser" viewBox="0 0 24 24"><path d="m14 4 6 6-9 9H6l-3-3 11-12zM8 10l6 6M11 19h10"/></symbol>
+  <symbol id="t-origin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+  <symbol id="t-fibre" viewBox="0 0 24 24"><path d="M4 20c4-1 6-5 7-9s3-6 9-7"/><circle cx="11" cy="11" r="1.8"/><path d="M11 11c2 2 4 5 4 9"/></symbol>
+  <symbol id="t-feed" viewBox="0 0 24 24"><path d="M4 18c3-1 5-4 7-8s4-6 9-6"/><path d="M15 15l5 5m0-5-5 5"/></symbol>
+  <symbol id="t-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-fx" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 10l.5 7M14 10l-.5 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+</svg>
+<header class="topbar">
+  <div class="tb-left">
+    <img class="brand-logo" src="torus-logo-white.png" width="391" height="344" alt="Torus">
+    <nav class="apps" aria-label="Torus apps"><span class="app current" aria-current="page">Texture Lab</span><a id="motion-link" class="app" href="motion.html" target="_blank" rel="noopener" title="Rendered animations">Morphogenesis</a></nav>
+    <span class="sep"></span>
+    <h1 id="view-title" class="doc-title"><span id="file-name">Loading specimen…</span><span id="view-label"></span></h1>
+    <button id="back-texture" class="chip-btn" hidden>Back to the artwork</button>
+  </div>
+  <div class="tb-mid">
+    <button id="undo-btn" class="ib" title="Undo (Ctrl+Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+    <button id="redo-btn" class="ib" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+    <span class="sep"></span>
+    <span class="zoom-ctl"><button id="zoom-out" class="ib" title="Zoom out (Ctrl+−)" aria-label="Zoom out">−</button><button id="zoom-label" class="zoomv" title="Fit on screen (Ctrl+0)">Fit</button><button id="zoom-in" class="ib" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button></span>
+    <button id="compare" class="tb-toggle" aria-pressed="false" disabled title="Compare with the original (\\)"><svg><use href="#i-split"/></svg><span>Compare</span></button>
+    <button id="check-toggle" class="tb-toggle" aria-pressed="false" title="Cold read: where a stranger's eye goes (Ctrl+Shift+C)"><svg><use href="#i-eye"/></svg><span>Check</span></button>
+    <div id="check-chips" class="check-chips" hidden></div>
+  </div>
+  <div class="tb-right">
+    <button id="cmd-btn" class="cmd" title="Search actions, effects and looks (Ctrl+K)"><svg><use href="#i-search"/></svg><span>Search</span><kbd id="cmd-kbd">Ctrl K</kbd></button>
+    <button id="install-app" class="ghost" hidden title="Install the Lab as an app from the Claude desktop app">Install</button>
+    <button id="import" class="ghost" title="Open an image or a saved Torus study (Ctrl+O)"><svg><use href="#i-import"/></svg><span>Open</span></button>
+    <button id="more-btn" class="ib" title="More" aria-label="More" aria-haspopup="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+    <button class="primary" id="export" disabled title="Export PNG at full resolution (Ctrl+Shift+E)"><span>Export</span></button>
+  </div>
+</header>
+<main class="ws">
+  <section class="viewport" id="viewport" aria-label="Artwork">
+    <div class="stage" id="stage">
+      <div class="plate" id="plate">
+        <canvas id="art" aria-label="Processed artwork preview"></canvas><canvas id="before" aria-label="Original artwork"></canvas>
+        <canvas id="attention-layer" hidden aria-hidden="true"></canvas>
+        <canvas id="route-layer" tabindex="0" hidden aria-label="Fibre editor. Arrow keys choose a fibre, junction or direction. Enter applies, Escape closes."></canvas>
+        <canvas id="guide-layer" hidden tabindex="0" aria-label="Growth guide brush. Arrow keys move, Space paints, Escape finishes."></canvas>
+        <canvas id="check-layer" hidden aria-hidden="true"></canvas>
+        <div id="move-layer" hidden tabindex="0" aria-label="Cut-out handle. Drag or use arrow keys to move, scroll to scale, Shift and scroll to rotate."><div id="move-box"></div></div>
+        <canvas id="region-layer" hidden tabindex="0" aria-label="Region tool. Click or paint on the artwork. Escape finishes."></canvas>
+        <canvas id="subject-layer" hidden tabindex="0" aria-label="Subject selection. Drag a box around the subject or click it."></canvas>
+        <button id="origin-picker" hidden aria-label="Place growth origin. Use arrow keys to move and Enter to confirm."><span></span></button>
+        <div class="comparison"><span class="tag-original">Original</span><span class="tag-texture">Now</span><span class="divider"><b>‹ ›</b></span><input id="wipe" aria-label="Original and texture comparison position" type="range" min="0" max="100" value="50"></div>
+      </div>
+      <div class="drop-hint">Drop an image to open it</div>
+      <div class="bars">
+        <div id="route-bar" class="floatbar" hidden><span id="route-instruction" aria-live="polite"></span><button id="close-route" type="button">Cancel</button></div>
+        <div id="region-bar" class="floatbar" hidden><span id="region-bar-text" aria-live="polite"></span><button id="region-bar-undo" type="button">Undo point</button><button id="region-bar-cancel" type="button">Cancel</button><button id="region-bar-done" type="button" class="go">Use selection</button></div>
+        <div id="subject-bar" class="floatbar" hidden><span id="subject-bar-text" aria-live="polite">Drag a box around the subject, or click it.</span><button id="subject-bar-cancel" type="button">Cancel</button><button id="subject-bar-done" type="button" class="go">Use as subject</button></div>
+        <div id="painting-bar" class="floatbar" hidden><span id="painting-mode"></span><button id="finish-paint" type="button">Done</button></div>
+      </div>
+    </div>
+    <div class="dock-bottom">
+      <div id="tool-opts" class="tool-opts" hidden></div>
+      <nav class="toolbar" id="toolbar" aria-label="Tools"></nav>
+    </div>
+    <div class="corner-status"><span id="zoom-status">Fit</span><span id="file-size" class="mono"></span></div>
+  </section>
+  <aside class="side" id="dock" aria-label="Layers">
+    <div class="side-head">
+      <h2>Layers</h2>
+      <button id="add-btn" class="add" title="Add an effect, look, texture or image (A)"><svg><use href="#i-plus"/></svg><span>Add</span></button>
+    </div>
+    <div class="side-scroll">
+      <div id="layers" aria-label="Layers, topmost first"></div>
+      <p id="empty-layers" class="empty" hidden>Nothing applied yet. <b>Add</b> a look or an effect to start.</p>
+      <div class="layer-base"><svg><use href="#i-image"/></svg><span>Original artwork</span><button id="restore-layer" class="link" type="button" hidden>Undo remove</button></div>
+      <details class="image-sec" id="image-sec">
+        <summary>Image analysis</summary>
+        <section class="analysis" aria-labelledby="analysis-title">
+          <h2 id="analysis-title" class="visually-hidden">Image analysis</h2>
+          <div id="maps" class="maps"></div>
+          <div class="depth-actions"><span id="depth-info">Estimated depth · lighter is nearer</span><div><button id="invert-depth" hidden>Invert</button><button id="clear-depth" hidden>Remove</button><button id="estimate-depth" title="Estimate depth with Depth Anything V2 Small (downloads about 25 MB the first time)">Estimate depth<span class="ai-mark">AI</span></button><button id="import-depth">Load depth map</button></div></div>
+          <div class="checks" id="checks"><span class="small-label">Alignment check</span><div><button type="button" data-check="empty" aria-pressed="false">Empty dark</button><button type="button" data-check="clip" aria-pressed="false">Clipping</button><button type="button" data-check="value" aria-pressed="false">Value</button></div><p id="check-readout">Diagnostics, not a score.</p></div>
+        </section>
+      </details>
+    </div>
+    <div class="side-foot"><button id="send-motion" class="link" title="Use this look on a rendered animation in Morphogenesis" disabled>Send to Morphogenesis</button><button id="save-study" class="link" title="Save artwork, depth, settings and painted guides together (Ctrl+S)" disabled>Save study</button></div>
+  </aside>
+</main>
+
+<!-- The inspector lives inside the selected layer's card (layer-panel.js moves it there). -->
+<div id="inspector-home" hidden>
+  <div id="inspector" class="inspector">
+    <div class="insp-row">
+      <label class="mini">Blend<select id="layer-blend" aria-label="Blend mode"></select></label>
+      <label class="mini">Opacity<span class="scrub" id="layer-opacity" tabindex="0" role="spinbutton" aria-label="Opacity">100%</span></label>
+      <span class="spacer"></span>
+      <button class="ib sm" id="layer-dup" title="Duplicate (Ctrl+J)" aria-label="Duplicate layer"><svg><use href="#i-dup"/></svg></button>
+      <button class="ib sm" id="layer-up" title="Move up (Ctrl+])" aria-label="Move layer up"><svg><use href="#i-up"/></svg></button>
+      <button class="ib sm" id="layer-down" title="Move down (Ctrl+[)" aria-label="Move layer down"><svg><use href="#i-down"/></svg></button>
+      <button class="ib sm" id="reset" title="Reset settings" aria-label="Reset settings"><svg><use href="#i-reset"/></svg></button>
+      <button class="ib sm danger" id="layer-delete" title="Delete (Delete)" aria-label="Delete layer"><svg><use href="#i-trash"/></svg></button>
+    </div>
+    <div class="scope" id="scope" role="radiogroup" aria-label="Where this layer applies">
+      <button type="button" data-scope="all" role="radio">Everywhere</button><button type="button" data-scope="subject" role="radio">Subject</button><button type="button" data-scope="world" role="radio">World</button><button type="button" data-scope="custom" role="radio" hidden>Custom</button>
+    </div>
+    <label class="fx-preset" id="fx-preset-row" hidden><span>Preset</span><select id="fx-preset"></select></label>
+    <section class="parameters"><span id="parameter-name" class="visually-hidden">Settings</span>
+      <div id="controls"></div>
+      <fieldset class="finish" id="pattern-style" hidden><legend>Surface pattern</legend><div></div></fieldset>
+      <div id="organic-tools" hidden>
+        <fieldset class="finish"><legend>Surface finish</legend><div>
+          <button type="button" data-finish="nacre">Nacre</button><button type="button" data-finish="amber">Amber</button><button type="button" data-finish="darkfield">Darkfield</button>
+        </div></fieldset>
+        <div class="growth-tools"><button id="place-origin" type="button">Place origin</button><button id="auto-origin" type="button" hidden>Use auto</button><button id="regrow" type="button">Regrow colony</button></div>
+        <fieldset class="finish guides"><legend>Guide growth</legend><div>
+          <button type="button" data-brush="feed" aria-pressed="false">Feed route</button><button type="button" data-brush="protect" aria-pressed="false">Protect area</button>
+        </div></fieldset>
+        <div id="brush-tools" hidden><label for="brush-size">Brush size</label><input id="brush-size" type="range" min="2" max="18" value="8" aria-label="Brush diameter as percentage of short edge"><button id="brush-done" type="button">Done</button></div>
+        <div class="guide-history" hidden><button id="guide-undo" type="button">Undo stroke</button><button id="guide-clear" type="button">Clear guides</button></div>
+        <p id="guide-hint" hidden></p>
+      </div>
+    </section>
+    <details class="sub" id="fibre-sec"><summary id="tab-fibre">Fibre studio</summary>
+      <section class="route-panel" id="route-panel" aria-labelledby="route-title" hidden>
+        <div class="route-head"><span id="route-title" class="visually-hidden">Fibre studio</span><button id="export-passes" class="link" disabled><svg><use href="#i-download"/></svg>Fibre passes</button></div>
+        <div class="route-body"><div class="route-actions"><button id="lock-fibre" type="button" disabled>Lock fibre</button><button id="import-curves" type="button">Import SVG curves</button><button id="route-undo" type="button" hidden>Undo edit</button></div>
+          <label class="route-source" id="route-source-label" hidden>Pick from<select id="route-source"><option value="generated">Colony fibres</option><option value="svg">Imported curves</option></select></label>
+          <p id="route-status" role="status">Choose a fibre on the artwork to hold its shape and junction.</p>
+          <div id="route-detail" hidden>
+            <div class="route-pair"><label>Locked fibre<select id="route-list"></select></label><label>Transport<select id="route-role"><option value="outgoing">Outgoing</option><option value="return">Return</option><option value="retired">Retired</option></select></label></div>
+            <div class="route-actions"><button id="grow-side" type="button">Regrow one side</button><button id="reroll-side" type="button" hidden>Regrow again</button><button id="pick-junction" type="button">Choose junction</button></div>
+            <div class="route-material-head"><h3>Route materials</h3><button id="mix-route" type="button">Use all three</button></div>
+            <div class="route-zones"><label>Root<select id="skin-0"></select></label><label>Middle<select id="skin-1"></select></label><label>Tip<select id="skin-2"></select></label></div>
+            <div class="route-flow"><label for="route-traffic">Signal traffic</label><input type="range" id="route-traffic" min="0" max="100" step="1"><output for="route-traffic" id="traffic-out"></output></div>
+            <button id="release-route" type="button">Release lock</button>
+          </div>
+        </div>
+      </section>
+      <p class="hint" id="fibre-empty">Works on a Physarum layer.</p>
+    </details>
+    <details class="sub" id="region-sec"><summary>Region details</summary>
+      <section class="region-panel" id="region-panel" hidden aria-labelledby="region-title">
+        <div class="region-head"><span id="region-title" class="visually-hidden">Region</span><button id="region-show" class="link" type="button" aria-pressed="false" title="Show the region on the artwork"><svg><use href="#i-eye"/></svg>Show on the artwork</button></div>
+        <label class="region-source">Lives in<select id="region-source">
+          <option value="all">Everywhere</option><option value="subject">Prominence band</option><option value="depth">Depth band</option><option value="light">Luminance band</option><option value="mask">Mask or selection</option><option value="paint">Painted area</option>
+        </select></label>
+        <div class="region-actions"><button id="region-subject" type="button" title="Select the subject with a box or a click (EdgeTAM, runs locally)">Select subject<span class="ai-mark">AI</span></button><button id="region-pick" type="button">Pick band</button><button id="region-sam" type="button" title="Segment Anything, runs locally (downloads about 14 MB the first time)">Smart select<span class="ai-mark">AI</span></button><button id="region-mask" type="button">Load mask</button><button id="region-paint" type="button">Paint</button><button id="region-erase" type="button">Erase</button><button id="region-clear" type="button">Clear paint</button><button id="region-invert" type="button" aria-pressed="false">Invert</button></div>
+        <div id="region-brush" class="region-brush" hidden><label for="region-brush-size">Brush</label><input id="region-brush-size" type="range" min="1" max="30" value="8"></div>
+        <div id="region-controls"></div>
+        <fieldset class="finish" id="seam-colours" hidden><legend>Seam colour</legend><div><button type="button" data-seam="gold">Gilt</button><button type="button" data-seam="pearl">Pearl</button><button type="button" data-seam="green">Green</button><button type="button" data-seam="cyan">Cyan</button></div></fieldset>
+        <p id="region-hint" class="hint"></p>
+      </section>
+    </details>
+    <details class="sub about"><summary>About this layer</summary><p id="description"></p></details>
+  </div>
+</div>
+
+<div class="gallery" id="gallery" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+  <div class="gallery-card">
+    <div class="gal-head"><h2 id="gallery-title">Add to the artwork</h2>
+      <label class="gal-search"><svg><use href="#i-search"/></svg><input id="gallery-q" type="search" placeholder="Search looks and effects" aria-label="Search looks and effects"></label>
+      <button class="ib" id="gallery-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <nav class="gal-tabs" id="gallery-tabs" role="tablist"></nav>
+    <div class="gal-body" id="gallery-body"></div>
+  </div>
+</div>
+<div class="cmdk" id="cmdk" hidden role="dialog" aria-modal="true" aria-label="Search actions">
+  <div class="cmdk-card"><label class="cmdk-in"><svg><use href="#i-search"/></svg><input id="cmdk-q" placeholder="Type an action, effect or look" aria-label="Search actions"></label><div id="cmdk-list" class="cmdk-list" role="listbox"></div></div>
+</div>
+<div class="pop" id="check-pop" hidden><div id="check-panel"><p class="check-h">2-second read, at feed size</p><canvas id="check-thumb"></canvas><p class="check-h">Values in six tones</p><canvas id="check-values"></canvas><dl id="check-lines"></dl></div></div>
+<div class="menu-pop" id="menu-pop" hidden role="menu"></div>
+<select id="view-mode" hidden aria-hidden="true"><option value="result">Result</option><option value="check">Check</option></select>
+<button id="maximize" hidden aria-pressed="false">Hide panels</button>
+<footer class="statusline"><i id="status-dot"></i><span id="status" role="status">Preparing workspace</span></footer>
+<input id="curve-input" type="file" accept=".svg,image/svg+xml" hidden>
+<input id="asset-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden><input id="mask-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+<input id="image-input" type="file" accept=".torus,.zip,image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden><input id="depth-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+<div class="notice" role="alert" id="notice" hidden></div>
+<script defer src="specimen.js"></script><script defer src="texture.js"></script><script defer src="route-material.js"></script><script defer src="anatomy.js"></script><script defer src="physarum.js"></script><script defer src="guide.js"></script><script defer src="study.js"></script><script defer src="passes.js"></script><script defer src="route-editor.js"></script><script defer src="colony.js"></script><script defer src="treatments.js"></script><script defer src="motion-gl.js"></script><script defer src="fx-defs.js"></script><script defer src="gfx.js"></script><script defer src="smart.js"></script><script defer src="models.js"></script><script defer src="tracker-ai.js"></script><script defer src="attention-ai.js"></script><script defer src="compose-ui.js"></script><script defer src="layer-stack.js"></script><script defer src="layer-panel.js"></script><script defer src="handoff.js"></script><script defer src="studio.js"></script><script defer src="shell.js"></script><script defer src="ground.js"></script>
+</body>
+</html>
