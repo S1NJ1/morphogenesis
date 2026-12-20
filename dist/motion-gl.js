@@ -263,7 +263,9 @@ float airy(float l, float d, float cos1, float n2, float n3){
 vec3 spectral(float l){ return max(xyz2rgb(cmf(l)), 0.0); }
 void main(){
   vec4 c = texture(uImg, uv);
-  float w = uMix * drive(uDM, uDA, uv);
+  float wRaw = uMix * drive(uDM, uDA, uv);
+  float w = clamp(wRaw, 0.0, 1.0);
+  float wBoost = max(wRaw, 0.0);
   float lod = 1.0 + uScale * 4.0, e = exp2(lod);
   vec2 dx = vec2(uTexel.x * e, 0.0), dy = vec2(0.0, uTexel.y * e);
   vec2 g = vec2(height(uv + dx, lod) - height(uv - dx, lod), height(uv + dy, lod) - height(uv - dy, lod)) * uRelief * 6.0;
@@ -289,9 +291,9 @@ void main(){
     vec3 tint = min(R / max(lum(R), 1e-4), vec3(2.5));
     float Ls = lum(col);
     // Colour the surface by its interference where it catches light; dark ground keeps its own colour.
-    float catchL = 0.25 + 0.75 * smoothstep(0.05, 0.6, Ls);
-    col = mix(col, Ls * mix(vec3(1.0), tint, 0.6), w * catchL);
-    col += R * (envL + 0.05) * uSheen * 5.0 * drive(uDM, uDA, uv);   // and reflect the scene in it
+    float catchL = 0.25 + 0.75 * smoothstep(0.04, 0.55, Ls);
+    col = mix(col, Ls * mix(vec3(1.0), tint, 0.78), w * catchL);
+    col += R * (envL + 0.08) * uSheen * (6.8 + 2.4 * wBoost) * drive(uDM, uDA, uv);   // and reflect the scene in it
   } else if (uKind == 1) {
     // Foil: cells of microscopic gratings at random angles, slightly tilted facets.
     float cells = 10.0 + 70.0 * (1.0 - uScale);
@@ -309,8 +311,8 @@ void main(){
     float lobe = exp(-sq(perp / (0.25 + 0.4 * uVar)));
     float Ls = lum(col);
     // The foil throws its spectra where the picture is lit; the dark ground stays dark.
-    vec3 add = rainbow * lobe * (Ls * 1.4 + envL * 0.5 * smoothstep(0.03, 0.25, Ls)) * uSheen * 2.5;
-    col = mix(col, Ls * (0.6 + 0.8 * rainbow * lobe / max(lum(rainbow * lobe) + 0.3, 0.3)), w * 0.6) + add * drive(uDM, uDA, uv);
+    vec3 add = rainbow * lobe * (Ls * 1.6 + envL * 0.6 * smoothstep(0.02, 0.22, Ls)) * uSheen * (3.6 + 1.2 * wBoost);
+    col = mix(col, Ls * (0.55 + 0.95 * rainbow * lobe / max(lum(rainbow * lobe) + 0.25, 0.25)), w * 0.7) + add * drive(uDM, uDA, uv);
   } else {
     // Projection: light only, in cyan, scanned, flickering, edges brighter (Fresnel), with a drifting interference band.
     float Ls = lum(col), edge = length(g) * 1.5;
@@ -342,6 +344,134 @@ void main(){
         moshMix: `uniform sampler2D uCur, uM; uniform float uMix, uDA; uniform int uDM;
 void main(){ vec4 c = texture(uCur, uv), m = texture(uM, uv); o = mix(c, m, uMix * drive(uDM, uDA, uv)); }`,
         // ---------- display-referred stylisation (after the output shoulder) ----------
+        // Torus Cybernetics: 4 living engines (Autopoiesis, Heterarchy, Bio-Sensor, Signal Matrix).
+        cybernetics: `uniform sampler2D uImg; uniform vec2 uSize; uniform float uIntensity, uAuto, uHet, uBio, uMat, uScale, uSpeed, uChroma, uThr, uEdgeLock, uBgDark, uMix, uT, uDA; uniform int uPalette, uDM;
+float ch12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec2 ch22(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+float cvnoise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(ch12(i), ch12(i + vec2(1,0)), u.x), mix(ch12(i + vec2(0,1)), ch12(i + vec2(1,1)), u.x), u.y); }
+float cfbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += a * cvnoise(p); p = p * 2.04 + vec2(17.1, 31.7); a *= 0.5; } return v; }
+float cSegDist(vec2 p, vec2 a, vec2 b, out float tOut){ vec2 ba = b - a, pa = p - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0); tOut = h; return length(pa - ba * h); }
+float cGlyph(int d, int gx, int gy){
+  if (gx < 0 || gx > 2 || gy < 0 || gy > 4) return 0.0;
+  int m = 0;
+  if (d == 0) m = 31599; else if (d == 1) m = 11415; else if (d == 2) m = 29671; else if (d == 3) m = 29647; else if (d == 4) m = 23497;
+  else if (d == 5) m = 31183; else if (d == 6) m = 31215; else if (d == 7) m = 29257; else if (d == 8) m = 31727; else m = 31695;
+  return float((m >> (14 - (gy * 3 + gx))) & 1);
+}
+void main(){
+  vec4 src = textureLod(uImg, uv, 0.0);
+  vec3 srcRGB = clamp(src.rgb, 0.0, 1.0);
+  float wDrive = uMix * drive(uDM, uDA, uv);
+  if (wDrive <= 0.0001 || uIntensity <= 0.0001) { o = src; return; }
+  vec2 px = 1.0 / max(uSize, vec2(1.0));
+  vec2 pAsp = vec2(uv.x * uAspect, uv.y);
+  float Lc = lum(srcRGB);
+  float Lr = lum(textureLod(uImg, uv + vec2(px.x * 2.0, 0.0), 0.0).rgb);
+  float Ll = lum(textureLod(uImg, uv - vec2(px.x * 2.0, 0.0), 0.0).rgb);
+  float Lu = lum(textureLod(uImg, uv + vec2(0.0, px.y * 2.0), 0.0).rgb);
+  float Ld = lum(textureLod(uImg, uv - vec2(0.0, px.y * 2.0), 0.0).rgb);
+  vec2 grad = vec2(Lr - Ll, Lu - Ld);
+  float edgeMag = clamp(length(grad) * 5.2, 0.0, 1.0);
+  float tt = uT * (0.35 + 1.45 * uSpeed) + 0.91;
+  float sc = clamp(uScale, 0.15, 2.5);
+  float thr = clamp(uThr, 0.0, 0.95);
+  float gate = smoothstep(thr * 0.55, thr * 0.55 + 0.35, max(Lc, edgeMag * 1.15));
+  float regionW = mix(1.0, clamp(edgeMag * 1.35 + smoothstep(thr, thr + 0.3, Lc) * 0.55, 0.0, 1.0), uEdgeLock);
+  vec3 cPri, cSec, cAcc;
+  if (uPalette == 1)      { cPri = vec3(0.92, 0.75, 0.38); cSec = vec3(0.98, 0.94, 0.82); cAcc = vec3(0.45, 0.85, 0.88); }
+  else if (uPalette == 2) { cPri = vec3(0.35, 0.62, 1.00); cSec = vec3(0.55, 0.92, 0.98); cAcc = vec3(0.70, 0.45, 1.00); }
+  else if (uPalette == 3) { cPri = vec3(0.32, 0.94, 0.56); cSec = vec3(0.84, 1.00, 0.80); cAcc = vec3(0.24, 0.82, 0.78); }
+  else if (uPalette == 4) { cPri = vec3(1.00, 0.22, 0.76); cSec = vec3(0.14, 0.94, 1.00); cAcc = vec3(0.98, 0.86, 0.45); }
+  else if (uPalette == 5) { vec3 nm = srcRGB / max(Lc, 0.12); cPri = clamp(nm * 0.95, 0.15, 1.35); cSec = mix(cPri, vec3(0.95, 0.95, 1.0), 0.45); cAcc = cPri.zxy; }
+  else                    { cPri = vec3(0.36, 0.90, 0.84); cSec = vec3(0.90, 0.72, 0.36); cAcc = vec3(0.94, 0.91, 0.84); }
+  vec3 base = mix(srcRGB, srcRGB * vec3(0.32, 0.38, 0.50) + vec3(0.015, 0.022, 0.045), uBgDark * 0.85);
+  vec3 accum = base;
+  if (uAuto > 0.001) {
+    float aAmt = uAuto * uIntensity;
+    vec2 fp = pAsp * (3.2 * sc) + vec2(tt * 0.18, -tt * 0.14);
+    float n1 = cfbm(fp), n2 = cfbm(fp + vec2(3.7, 1.9) + grad * 4.0);
+    vec2 curl = vec2(n2 - 0.5, 0.5 - n1) * (0.022 * aAmt * (0.4 + 0.9 * regionW));
+    vec2 uv2 = uv + curl + vec2(grad.y, -grad.x) * (0.028 * aAmt);
+    float ch = 0.008 * uChroma * aAmt * (0.4 + edgeMag);
+    vec3 warped = vec3(textureLod(uImg, uv2 + vec2(ch, ch * 0.3), 0.0).r, textureLod(uImg, uv2, 0.0).g, textureLod(uImg, uv2 - vec2(ch, -ch * 0.3), 0.0).b);
+    float rd = pow(0.5 + 0.5 * sin((n1 * 6.28318 + Lc * 8.5) * (1.2 + 0.8 * sc) - tt * 1.6), 3.0) * smoothstep(0.06, 0.45, edgeMag + Lc * 0.5);
+    accum = mix(base, warped, clamp(0.65 * aAmt * regionW, 0.0, 0.92)) + mix(cPri, cSec, n2) * rd * (0.42 * aAmt * regionW);
+  }
+  if (uHet > 0.001) {
+    float hAmt = uHet * uIntensity;
+    float gridN = 8.0 + 10.0 * sc;
+    vec2 gp = pAsp * gridN, cell = floor(gp);
+    vec2 nodes[9]; float energies[9];
+    int idx = 0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cid = cell + vec2(float(i), float(j));
+      vec2 rnd = ch22(cid + 7.0);
+      vec2 npos = cid + 0.5 + (rnd - 0.5) * 0.55 + 0.22 * vec2(sin(tt * 0.9 + rnd.x * 6.28), cos(tt * 0.83 + rnd.y * 6.28));
+      vec2 nuv = vec2(npos.x / (gridN * uAspect), npos.y / gridN);
+      float nL = lum(textureLod(uImg, nuv, 0.0).rgb);
+      float nR = lum(textureLod(uImg, nuv + vec2(px.x * 4.0, 0.0), 0.0).rgb);
+      nodes[idx] = npos;
+      energies[idx] = smoothstep(thr * 0.5, thr * 0.5 + 0.35, clamp(nL * 0.85 + abs(nR - nL) * 3.5, 0.0, 1.0));
+      idx++;
+    }
+    float d1 = 1e6, d2 = 1e6, nodeGlow = 0.0;
+    for (int k = 0; k < 9; k++) {
+      float d = length(gp - nodes[k]);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+      nodeGlow += energies[k] * exp(-d * d * 75.0);
+    }
+    float vorEdge = exp(-sq((d2 - d1) * 18.0)) * gate * 0.35;
+    float linkGlow = 0.0, pulseGlow = 0.0;
+    for (int k = 0; k < 9; k++) {
+      if (k == 4) continue;
+      float pairE = energies[4] * energies[k];
+      if (pairE < 0.05) continue;
+      float segLen = length(nodes[k] - nodes[4]);
+      if (segLen > 1.48) continue;
+      float tSeg = 0.0;
+      float sd = cSegDist(gp, nodes[4], nodes[k], tSeg);
+      linkGlow += exp(-sd * sd * 950.0) * pairE * (1.0 - segLen / 1.55);
+      float wave = fract(tSeg - tt * 0.55 + float(k) * 0.17);
+      pulseGlow += exp(-sq((wave - 0.5) * 9.0)) * exp(-sd * sd * 380.0) * pairE;
+    }
+    accum += (cPri * (linkGlow * 0.85 + vorEdge * 0.55) + cSec * (pulseGlow * 1.45 + nodeGlow * 1.15) + cAcc * (nodeGlow * 0.55)) * (0.85 * hAmt);
+  }
+  if (uBio > 0.001) {
+    float bAmt = uBio * uIntensity;
+    float Ls = (Lc * 2.0 + Lr + Ll + Lu + Ld) / 6.0;
+    float iso = smoothstep(0.065, 0.012, abs(fract(Ls * (8.0 + 10.0 * sc)) - 0.5)) * smoothstep(thr * 0.35, thr * 0.35 + 0.25, Ls);
+    float scanD = abs(uv.y - fract(tt * 0.14));
+    float scanBeam = exp(-scanD * 55.0) * (0.45 + 0.55 * edgeMag);
+    float tickX = smoothstep(0.06, 0.0, abs(fract(uv.x * 40.0 * sc) - 0.5)) * exp(-scanD * 140.0);
+    vec2 rGrid = pAsp * (5.5 * sc), rLocal = fract(rGrid) - 0.5, rCell = floor(rGrid);
+    float rL = lum(textureLod(uImg, vec2((rCell.x + 0.5) / (5.5 * sc * uAspect), (rCell.y + 0.5) / (5.5 * sc)), 0.0).rgb);
+    float rAct = smoothstep(max(0.55, thr + 0.25), max(0.75, thr + 0.45), rL);
+    float cH = smoothstep(0.025, 0.006, abs(rLocal.y)) * smoothstep(0.24, 0.12, abs(rLocal.x)) * smoothstep(0.04, 0.08, abs(rLocal.x));
+    float cV = smoothstep(0.025, 0.006, abs(rLocal.x)) * smoothstep(0.24, 0.12, abs(rLocal.y)) * smoothstep(0.04, 0.08, abs(rLocal.y));
+    float ring = smoothstep(0.022, 0.006, abs(length(rLocal) - 0.28));
+    accum += (cPri * (iso * 0.72 + scanBeam * 0.55) + cSec * ((cH + cV + ring * 0.7) * rAct * 0.95 + tickX * 0.85) + cAcc * (iso * scanBeam * 0.8)) * (0.80 * bAmt);
+  }
+  if (uMat > 0.001) {
+    float mAmt = uMat * uIntensity;
+    float cellH = max(8.0, 26.0 / clamp(sc, 0.35, 2.2));
+    vec2 cs = vec2(cellH * 0.68, cellH), pxPos = vec2(uv.x, 1.0 - uv.y) * uSize;
+    vec2 cellID = floor(pxPos / cs), loc = fract(pxPos / cs);
+    vec2 cUV = (cellID + 0.5) * cs / uSize; cUV.y = 1.0 - cUV.y;
+    float cL = clamp(lum(textureLod(uImg, cUV, 0.0).rgb), 0.0, 0.999);
+    int zone = int(floor(cL * 10.0)), syz = min(zone, 9 - zone);
+    float hC = ch12(cellID + 11.0);
+    int digit = ch12(cellID + floor(tt * 2.2 + hC * 9.0) * 1.37) < 0.22 ? abs(2 * zone - 9) : zone;
+    float kW = syz == 1 ? 0.0 : syz == 2 ? 0.33 : syz == 4 ? 0.66 : 0.5;
+    float pulse = 0.55 + 0.95 * exp(-sq((fract(tt * 0.28 - kW) - 0.5) * 5.0));
+    float gOn = cGlyph(digit, int(floor((loc.x - 0.16) / 0.68 * 3.0)), int(floor((loc.y - 0.14) / 0.72 * 5.0)));
+    vec3 gCol = syz <= 1 ? cPri : syz <= 3 ? cSec : cAcc;
+    float mGate = mix(smoothstep(thr * 0.4, thr * 0.4 + 0.25, cL), regionW, uEdgeLock);
+    accum += gCol * gOn * pulse * (0.25 + 0.85 * cL) * (0.95 * mAmt * mGate);
+  }
+  float mMax = max(accum.x, max(accum.y, accum.z));
+  if (mMax > 0.85) { float s = (mMax - 0.85) / 0.15; accum *= (0.85 + 0.15 * s / (1.0 + 0.75 * s)) / mMax; }
+  o = vec4(mix(srcRGB, clamp(accum, 0.0, 1.0), clamp(wDrive, 0.0, 1.0)), src.a);
+}`,
         // Decimal labyrinth: each cell shows its zone 0–9 (from brightness); syzygies (pairs summing to nine) share colour;
         // currents (their differences) flicker through the cells; pulses run the Time-Circuit 8::1 → 7::2 → 5::4.
         numogram: `uniform sampler2D uImg, uAtlas; uniform vec2 uSize; uniform float uCell, uMix, uT, uSpeed, uGlow, uGround, uDA; uniform int uColour, uDM;
@@ -913,17 +1043,25 @@ void main(){
         // ---------- diffraction glare ----------
         const fft = createFFT(512), psfs = {};
         function glareKernel(g) {
-            const N = 512, size = Math.min(0.5, Math.max(0.05, g.size));
-            const m = Math.floor(N / (1 + 2 * size)), rho = Math.floor(size * m);
-            const key = [g.aperture, rho, Math.round(g.angle * 2) / 2, Math.round((g.colour ?? 0.6) * 50)].join('|');
+            const N = 512, size = Math.min(0.95, Math.max(0.05, g.size));
+            const m = Math.max(128, Math.floor(N / (1 + 2 * Math.min(size, 0.65))));
+            const rho = Math.min(Math.floor(N * 0.42), Math.floor(size * m));
+            const life = Math.max(0, Math.min(1, g.life ?? 0.85));
+            const tPhase = life > 0.01 ? Math.round((g.t || 0) * 24) / 24 : 0;
+            const key = [g.aperture, rho, Math.round(g.angle * 2) / 2, Math.round((g.colour ?? 0.75) * 50), Math.round(life * 50), tPhase].join('|');
             if (glare?.key === key) return glare;
             const psf = psfs[g.aperture] || (psfs[g.aperture] = psfOf(g.aperture, fft));
             // Nine wavelengths, 420–680 nm: each scales the far field by λ, weighted into R, G, B.
             const gw = (l, m, sd) => Math.exp(-0.5 * ((l - m) / sd) ** 2), waves = [];
             for (let k = 0; k < 9; k++) { const l = 420 + 260 * k / 8; waves.push({ s: l / 540, w: [gw(l, 610, 45) + 0.15 * gw(l, 445, 25), gw(l, 545, 42), gw(l, 450, 30)] }); }
             const th = g.angle * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), K = [];
+            const tentCount = g.aperture === 'radiolarian' ? 8 : g.aperture === 'diatom' ? 6 : 7;
+            const chanDisp = [1.095, 1.0, 0.905];
+            const tau = Math.PI * 2;
+            const tAnim = tPhase * 1.65 + 1.15; // non-zero phase so stills show graceful organic curvature
             for (let c = 0; c < 3; c++) {
                 const re = new Float32Array(N * N), im = new Float32Array(N * N);
+                const disp = chanDisp[c];
                 let sum = 0;
                 for (let dy = -rho; dy <= rho; dy++) for (let dx = -rho; dx <= rho; dx++) {
                     const r = Math.hypot(dx, dy);
@@ -935,11 +1073,64 @@ void main(){
                     re[((dy + N) % N) * N + ((dx + N) % N)] = v; sum += v;
                 }
                 if (sum > 0) for (let i = 0; i < re.length; i++) re[i] /= sum;
+                // Living undulating octopus-tentacle light filaments (matches Torus FX Premiere plugin)
+                if (life > 0.01) {
+                    const tentBuf = new Float32Array(N * N);
+                    let tSum = 0;
+                    const maxR = rho * 0.96;
+                    const steps = Math.max(48, Math.round(maxR * 1.8));
+                    for (let a = 0; a < tentCount; a++) {
+                        const baseA = (a / tentCount) * tau + th + 0.22 * Math.sin(a * 2.1 + tAnim * 0.45);
+                        const armPhase = a * 1.37;
+                        const curlSign = (a % 2 === 0 ? 1 : -1);
+                        for (let s = 1; s <= steps; s++) {
+                            const u = s / steps; // 0..1 along tentacle
+                            const rad = u * maxR * disp;
+                            if (rad > rho) continue;
+                            // Multi-harmonic traveling octopus wave: stiffer near root, curling whip at tip
+                            const env = u * u * (0.45 + 0.55 * life);
+                            const wave = (0.38 * Math.sin(u * 5.2 - tAnim * 1.4 + armPhase)
+                                + 0.22 * Math.sin(u * 9.8 - tAnim * 2.3 + armPhase * 1.7)
+                                + 0.18 * curlSign * u) * env;
+                            const ang = baseA + wave;
+                            const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+                            const width = Math.max(0.85, (2.6 - 1.75 * u) * (0.7 + 0.5 * life));
+                            const bright = Math.pow(1 - u * 0.88, 1.35) * (0.75 + 0.25 * Math.sin(u * 12.0 - tAnim * 3.0 + armPhase));
+                            const radPx = Math.ceil(width * 2.2);
+                            const ix0 = Math.round(px), iy0 = Math.round(py);
+                            for (let oy = -radPx; oy <= radPx; oy++) for (let ox = -radPx; ox <= radPx; ox++) {
+                                const d2 = (ix0 + ox - px) ** 2 + (iy0 + oy - py) ** 2;
+                                const gVal = bright * Math.exp(-d2 / (2 * width * width));
+                                if (gVal > 1e-4) {
+                                    const idx = ((iy0 + oy + N) % N) * N + ((ix0 + ox + N) % N);
+                                    tentBuf[idx] += gVal; tSum += gVal;
+                                }
+                            }
+                            // Secondary tendril fork on mycelium/diatom
+                            if ((g.aperture === 'mycelium' || g.aperture === 'diatom') && u > 0.35 && u < 0.88 && (s % 2 === 0)) {
+                                const fu = (u - 0.35) / 0.53;
+                                const fAng = ang + curlSign * (0.35 + 0.45 * fu + 0.2 * Math.sin(fu * 6.0 - tAnim * 1.8 + armPhase));
+                                const fRad = rad + fu * maxR * 0.22 * disp;
+                                if (fRad <= rho) {
+                                    const fx = Math.cos(fAng) * fRad, fy = Math.sin(fAng) * fRad;
+                                    const fVal = bright * 0.45 * (1 - fu);
+                                    const idx = ((Math.round(fy) + N) % N) * N + ((Math.round(fx) + N) % N);
+                                    tentBuf[idx] += fVal; tSum += fVal;
+                                }
+                            }
+                        }
+                    }
+                    if (tSum > 0) {
+                        const mixT = 0.58 * life;
+                        const boostT = 1.0 + 0.9 * life;
+                        for (let i = 0; i < re.length; i++) re[i] = re[i] * (1 - mixT * 0.35) + (tentBuf[i] / tSum) * mixT * boostT;
+                    }
+                }
                 K.push([re, im]);
             }
-            // Colour: blend each channel's kernel toward their mean (0 = white glare, 1 = full spectra).
-            const col = Math.max(0, Math.min(1, g.colour ?? 0.6));
-            if (col < 1) { const n2 = N * N; for (let i = 0; i < n2; i++) { const m = (K[0][0][i] + K[1][0][i] + K[2][0][i]) / 3; for (let c = 0; c < 3; c++) K[c][0][i] = m + (K[c][0][i] - m) * col; } }
+            // Colour: blend each channel's kernel toward their mean (0 = white, 1 = full spectra, >1 = hyper-spectral).
+            const col = Math.max(0, Math.min(2, g.colour ?? 0.75));
+            if (col !== 1) { const n2 = N * N; for (let i = 0; i < n2; i++) { const mn = (K[0][0][i] + K[1][0][i] + K[2][0][i]) / 3; for (let c = 0; c < 3; c++) K[c][0][i] = Math.max(0, mn + (K[c][0][i] - mn) * col); } }
             for (const [re, im] of K) fft.fft2(re, im, false);
             const mw = W >= H ? m : Math.max(8, Math.round(m * W / H)), mh = H > W ? m : Math.max(8, Math.round(m * H / W));
             if (glare) { gl.deleteTexture(glare.map.t); gl.deleteFramebuffer(glare.map.fb); gl.deleteTexture(glare.out); }
@@ -1191,8 +1382,8 @@ void main(){
                 uGrade: fx.grade?.on && !(fx.grade.where && fx.grade.where !== 'all') ? fx.grade.amount : 0, uKeepCol: fx.grade?.keepColour ?? 0.35, uKeepGreen: fx.grade?.keepGreen ?? 0.8,
                 uLutAmt: lt ? lt.amount : 0, uLutN: lt ? lt.size : 2, uLut: { sampler: lt ? lutTex : blank3D, three: true }, uLutMin: lt?.min || [0, 0, 0], uLutMax: lt?.max || [1, 1, 1], uLutWhere: wh(lt),
                 uGradeExp: Math.pow(2, fx.grade?.exposure ?? 0), uWhere: wh(fx.grade), uMask: maskNow || { sampler: blankMask }, uShadow: fx.grade?.shadow || [0.06, 0.09, 0.17], uLight: fx.grade?.light || [0.93, 0.89, 0.8] });
-            const nu = fx.numogram, di = fx.dither, vh = fx.vhs, cr = fx.crt;
-            const stages = [nu?.on && 'numogram', di?.on && 'dither', vh?.on && 'vhs', cr?.on && 'crt'].filter(Boolean);
+            const cy = fx.cybernetics, nu = fx.numogram, di = fx.dither, vh = fx.vhs, cr = fx.crt;
+            const stages = [cy?.on && 'cybernetics', nu?.on && 'numogram', di?.on && 'dither', vh?.on && 'vhs', cr?.on && 'crt'].filter(Boolean);
             if (!stages.length) { draw(null); return; }
             if (!dispA) { dispA = tex(W, H, { mips: true }); dispB = tex(W, H, { mips: true }); }
             draw(dispA);
@@ -1202,7 +1393,12 @@ void main(){
             const common = e => ({ uDrive: S(drv), uAspect: aspect, uDM: dm(e), uWhere: wh(e), uMask: maskNow || { sampler: blankMask }, uDA: e.amount ?? 1 });
             stages.forEach((name, k) => {
                 const last = k === stages.length - 1, target = last && name !== 'crt' ? null : next();
-                if (name === 'numogram') {
+                if (name === 'cybernetics') {
+                    const palIdx = ['biolume', 'gold', 'abyss', 'jade', 'magenta', 'source'].indexOf(cy.palette || 'biolume');
+                    use('cybernetics', { uImg: S(d), uSize: [W, H], uIntensity: cy.intensity, uAuto: cy.autopoiesis, uHet: cy.heterarchy, uBio: cy.biosensor, uMat: cy.matrix,
+                        uScale: cy.scale, uSpeed: cy.speed, uChroma: cy.chroma, uThr: cy.threshold, uEdgeLock: cy.edgeLock, uBgDark: cy.bgDarken, uMix: cy.mix, uT: t,
+                        uPalette: I(Math.max(0, palIdx)), ...common(cy) });
+                } else if (name === 'numogram') {
                     mips(d);
                     use('numogram', { uImg: S(d), uAtlas: { sampler: glyphAtlas() }, uSize: [W, H], uCell: Math.max(4, nu.cell * H / 1080), uMix: nu.mix, uT: t, uSpeed: nu.speed, uGlow: nu.glow, uGround: nu.ground, uColour: I(nu.colour === 'image' ? 1 : 0), ...common(nu) });
                 } else if (name === 'dither') {
@@ -1242,7 +1438,7 @@ void main(){
             for (const e of [echoA, echoB]) if (e) { gl.bindFramebuffer(gl.FRAMEBUFFER, e.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
         }
         function destroy() { gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.width = canvas.height = 1; }
-        return { canvas, frame, reset, destroy, W, H, historyFrames: histN };
+        return { canvas, frame, reset, destroy, isLost: () => gl.isContextLost(), W, H, historyFrames: histN };
     }
     return { create, aperture, psfOf, createFFT };
 })();

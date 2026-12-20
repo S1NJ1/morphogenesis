@@ -5,7 +5,7 @@ const TorusStudy = (() => {
     // mask images after the depth map; the header records every byte length.
     const magic = 'TORUSST1', magic2 = 'TORUSST2',
         prefixSize = 12;
-    const MODES = ['dither', 'sacred', 'organic', 'engrave', 'darkfield', 'marble', 'invent', 'optics', 'print', 'attention', 'image', 'colony'];
+    const MODES = ['dither', 'sacred', 'organic', 'engrave', 'darkfield', 'marble', 'invent', 'optics', 'print', 'attention', 'image', 'colony', 'cybermycelium'];
     function pack(recipe, source, depth, assets = []) {
         const list = assets.map((a) => ({ id: a.id, name: a.name, type: a.blob.type || a.type || 'image/png', bytes: a.blob.size }));
         const { assets: _drop, ...rest } = recipe;

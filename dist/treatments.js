@@ -455,7 +455,7 @@ window.Treatments = (() => {
     function optics(d, w, h, s, env, layer) {
         const src = d.slice(), I = s.intensity / 100, fam = FAMILIES[s.style] || FAMILIES.heavenly;
         const k = Math.min(1, 384 / Math.max(w, h)), sw = Math.max(2, Math.round(w * k)), sh = Math.max(2, Math.round(h * k));
-        const thr = 0.25 + (s.depth / 100) * 0.65, energy = new Float32Array(sw * sh), bR = new Float32Array(sw * sh), bG = new Float32Array(sw * sh), bB = new Float32Array(sw * sh);
+        const thr = 0.12 + (s.depth / 100) * 0.62, energy = new Float32Array(sw * sh), bR = new Float32Array(sw * sh), bG = new Float32Array(sw * sh), bB = new Float32Array(sw * sh);
         const bx = w / sw, by = h / sh;
         for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
             let r = 0, g = 0, b = 0, n = 0;
@@ -470,7 +470,7 @@ window.Treatments = (() => {
             energy[p] = e; bR[p] = r * e; bG[p] = g * e; bB[p] = b * e;
         }
         // Brighter sources reach the wider kernels (size and strength both scale with brightness).
-        const base = 1 + (s.scale / 100) * sw * 0.022, salt = seedOf(layer.id) & 0xffff;
+        const base = 1 + (s.scale / 100) * sw * 0.032, salt = seedOf(layer.id) & 0xffff;
         const e2 = Float32Array.from(energy, (v) => v * v), e3 = Float32Array.from(energy, (v) => v * v * v);
         const mulF = (A, B) => Float32Array.from(A, (v, i) => v * B[i]);
         const chan = (bc, spread) => {
@@ -499,7 +499,7 @@ window.Treatments = (() => {
                     const g1 = sampleF(gb, sw, sh, (0.5 - 0.55 * u) * sw, (0.5 - 0.55 * v) * sh), g2 = sampleF(gb, sw, sh, (0.5 - 1.25 * u) * sw, (0.5 - 1.25 * v) * sh), g3 = sampleF(gb, sw, sh, (0.5 + 0.35 * u) * sw, (0.5 + 0.35 * v) * sh);
                     hr += ghostAmt * (0.25 * g1 + 0.12 * g2 + 0.2 * g3); hg += ghostAmt * (0.12 * g1 + 0.22 * g2 + 0.14 * g3); hb += ghostAmt * (0.3 * g1 + 0.24 * g2 + 0.06 * g3);
                 }
-                const gain = I * 2.6;
+                const gain = I * 4.4;
                 r += hr * fam[0] * gain; g += hg * fam[1] * gain; b += hb * fam[2] * gain;
                 // Highlight shoulder so stacked light rolls off instead of clipping.
                 const sh3 = (c) => (c <= 0.8 ? c : 0.8 + 0.2 * (1 - Math.exp(-(c - 0.8) / 0.2)));
@@ -733,6 +733,29 @@ window.Treatments = (() => {
         if (layer.mode === 'invent') { runners.invent(d, w, h, layer.settings, env, layer, field); return; }
         if (layer.mode === 'colony') return colony(d, w, h, layer.settings, env, layer, field);
         const before = field ? d.slice() : null;
+        // Interactive GPU preview acceleration (4K in <40ms); full-res export stays bit-identical CPU!
+        const gpu = window.TorusTreatmentsGL;
+        const isPreview = env && env.plate && (w < (env.plate.naturalWidth || env.plate.width) || !env.exporting);
+        if (isPreview && gpu?.enabled && gpu.supported(layer.mode) && !env?.forceCPU) {
+            const tmp = canvas(w, h);
+            ctx2d(tmp).putImageData(frame, 0, 0);
+            const salt = seedOf(layer.id) & 0xffff;
+            const vort = [];
+            if (layer.mode === 'marble' && layer.settings.focus > 0) {
+                const seed = seedOf(layer.id), rnd = (k) => hash(seed & 0xffff, k, 31), side = Math.min(w, h);
+                for (let k = 0; k < 2; k++) vort.push({ x: (0.2 + 0.6 * rnd(k)) * w, y: (0.2 + 0.6 * rnd(k + 9)) * h, g: (rnd(k + 20) > 0.5 ? 1 : -1) * (layer.settings.focus / 100) * 2.6, rc: side * (0.08 + 0.1 * rnd(k + 30)) });
+            }
+            const outC = gpu.runGPU(layer.mode, tmp, layer.settings, salt, vort);
+            if (outC) {
+                const gOut = canvas(w, h), gCtx = ctx2d(gOut);
+                gCtx.drawImage(outC, 0, 0);
+                d.set(gCtx.getImageData(0, 0, w, h).data);
+                tmp.width = tmp.height = gOut.width = gOut.height = 1;
+                if (field) finishRegion(layer, before, d, w, h, field);
+                return;
+            }
+            tmp.width = tmp.height = 1;
+        }
         runners[layer.mode](d, w, h, layer.settings, env, layer);
         if (field) finishRegion(layer, before, d, w, h, field);
     }

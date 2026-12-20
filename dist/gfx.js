@@ -9,9 +9,9 @@
     if (!FX || !GL || !Tr?.register) return;
 
     // Effects that make sense on a still. Time, echoes, emanations, meltdown and the Torus field need a moving clip.
-    const STILL = ['glow', 'glare', 'halation', 'refract', 'dof', 'holo', 'grade', 'lut', 'finish', 'grain', 'dither', 'vhs', 'crt', 'numogram'];
+    const STILL = ['glow', 'glare', 'halation', 'refract', 'dof', 'holo', 'grade', 'lut', 'finish', 'grain', 'dither', 'vhs', 'crt', 'cybernetics', 'numogram'];
     const GROUP = { glow: 'Light & lens', glare: 'Light & lens', halation: 'Light & lens', refract: 'Light & lens', dof: 'Light & lens',
-        holo: 'Holographic', grade: 'Film', lut: 'Film', finish: 'Film', grain: 'Film', dither: 'Digital', vhs: 'Analog', crt: 'Analog', numogram: 'Cybernetic' };
+        holo: 'Holographic', grade: 'Film', lut: 'Film', finish: 'Film', grain: 'Film', dither: 'Digital', vhs: 'Analog', crt: 'Analog', cybernetics: 'Cybernetic', numogram: 'Cybernetic' };
     const NAMES = { finish: 'Exposure and roll-off' };
     const DRIVES = FX.DRIVES.filter(([k]) => !['motion', 'still', 'sound', 'bass', 'treble', 'beat'].includes(k));
     const BLENDS = FX.BLEND_NAMES;
@@ -91,7 +91,10 @@
     function engineFor(w, h) {
         const key = w + 'x' + h;
         let e = engines.get(key);
-        if (e) { engines.delete(key); engines.set(key, e); return e; }
+        if (e) {
+            if (!e.isLost?.()) { engines.delete(key); engines.set(key, e); return e; }
+            engines.delete(key); e.destroy?.();
+        }
         if (engines.size >= 3) { const [k, old] = engines.entries().next().value; engines.delete(k); old.destroy?.(); }
         e = GL.create(w, h, { historyBudget: 1 });
         engines.set(key, e);

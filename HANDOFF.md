@@ -1,6 +1,61 @@
 # Torus Texture Lab · Claude handoff
 
-Version 10, 26 November 2026 (see Texture Lab v10 below); version 9 verified 25 November 2026. Built on version 8 (source commit 396ef211dced7051f36fe4f3066c7c50f3bcedcb).
+Version 11.1, 17 December 2026 (Variations, Side-by-Side Compare, Contact Sheet Studio & UI Craft); Version 11, 30 November 2026 (see Torus Labs v11 below); version 10 verified 26 November 2026; version 9 verified 25 November 2026. Built on version 8 (source commit 396ef211dced7051f36fe4f3066c7c50f3bcedcb).
+
+## Torus Labs v11.1 (17 Dec 2026): Variations, Side-by-Side Compare, Contact Sheets & UI Polish
+
+Strictly backwards-compatible upgrade to **Texture Lab** (`dist/index.html`) built on v11 + Dec 4 Cybernetics, preserving every existing `.torus` study (TORUSST1/TORUSST2), locked fibre geometry, transparency, and full-resolution export path.
+
+### Variations, A/B Compare & Contact Sheet Studio (`dist/variations.js`, `dist/studio.js`)
+- **Variations Filmstrip (`Shift+V`, `Shift+S` to snapshot):** Capture instant snapshots of the full layer stack (including locked fibres, regions, masks, and cut-outs) with auto-naming, double-click rename, keeper stars (`★`) + star filter, live active highlight ring, and 1-click undoable restore (`Cmd/Ctrl+Z`). Saved optionally inside `.torus` studies when present without altering legacy study format.
+- **Upgraded Compare (Wipe + Side-by-Side 2-Up):** Single-row docked Compare bar lets you compare `Original`, `Current`, or any two saved Variations in either Split Wipe or synchronized Side-by-Side 2-Up view, with Swap (`⇄`) and 1-click **Load into stack** to promote the winner.
+- **Contact Sheet Studio (`Sheet` button / Export menu):** Live-preview gallery modal exporting labelled PNG contact sheets (`2K Review 2400 px` or `4K Master 3840 px`, Auto / 2 / 3 / 4 columns, toggle Original / unsaved Current / Starred only / layer recipes, vellum highlight frames on starred keepers).
+
+### UI Craft, Ergonomics & Bug Fixes (`dist/index.html`, `dist/studio.css`, `dist/shell.js`, `dist/layer-panel.js`)
+- **Export Split Button + 16-bit PNG Surfaced:** Top-right `Export` split button (`Export PNG 8-bit`, `Export 16-bit PNG Master` (`Cmd/Ctrl+Alt+E`), `Export Contact Sheet…`, `Export Fibre Passes`, `Save .torus Study`), plus fixed export label reset bug.
+- **Resizable Layers Panel & Cleaner Cards:** Drag-to-resize rail (`280–480 px`, double-click resets to `348 px`, persisted in `localStorage`), live opacity hairline micro-bar on every card, **Alt-click Eye to Solo/Unsolo** a layer, layer count pill, grouped inspector actions, and **double-click any slider** to reset that parameter to default (with subtle modified indicator dot).
+- **Dedicated Viewport Footer & Backdrop Switcher:** Moved status bar, zoom readout, and dimensions into a non-overlapping 32 px viewport footer with a clickable **Backdrop switcher** (`Studio` / `Black` / `Mid grey` / `Checker`) for judging dark renders and alpha transparency.
+- **Bug Fixes:** Added missing `'cybernetics'` to `ORDER` in `shell.js` (so the Cybernetics look adds its layer), added a biolume `cybernetics` tile in `layer-panel.js`, generated `dist/cybermycelium-swatch.png` (fixing 404 in Add gallery), and made `tests/run_regression.mjs` resolve `ROOT` dynamically from `import.meta.url`.
+
+### Verification (17 Dec 2026)
+- Syntax-checked all modified scripts (`studio.js`, `shell.js`, `layer-panel.js`, `variations.js`): **4/4 PASS**.
+- Live browser verification at `http://127.0.0.1:8789/index.html` across 3 visual inspection passes (main UI + Variations tray, Side-by-Side Compare, Contact Sheet Studio 4-frame 2400×1912 preview, Export split menu, Alt-click solo, apply + Undo, backdrop cycle): **0 console errors, 0 HTTP 404s, 0 overlaps/clipping**.
+
+---
+
+## Torus Labs v11 (30 Nov 2026): Shot Tools, 4K GPU Treatments, 16-bit PNG, Sharp Subject Edges & Live Cybermycelium
+
+Built as a strictly backwards-compatible upgrade to both **Texture Lab** (`dist/index.html`) and **Morphogenesis** (`dist/motion.html`), preserving every existing `.torus` study, locked fibre geometry, transparency, and full-resolution PNG export. Both apps remain 100% build-free and runnable via `Start Texture Lab.command` and `Start Morphogenesis.command`.
+
+### Phase 1 — Automated Regression Suite & Determinism Fix (`tests/run_regression.mjs`, `dist/studio.js`)
+- **Playwright + Brave WebGL2 Golden Suite:** Automated headless verification against real legacy `.torus` studies (`transdifferentiation.torus`), alpha transparency preservation, Morphogenesis looks (`Oracle light`, `Bubble film`, `Cyberdither`, `Clean`), and fresh-session determinism.
+- **Root-Cause Determinism Fix (`dist/studio.js`):** New layers now receive canonical deterministic IDs (`mode + '#' + k`) instead of `crypto.randomUUID()`, eliminating cross-session seed drift while preserving `saved.id` bit-identically when reopening existing `.torus` studies.
+- **How to run:** `node tests/run_regression.mjs` (or `RECORD_GOLDEN=1 node tests/run_regression.mjs` to re-record baselines).
+
+### Phase 2 — Morphogenesis Shot Tools, Auto-Adjust & AE Matte Round-Trip (`dist/shots-ae.js`, `dist/motion.js`, `dist/motion.html`)
+- **Shot Tools (`Shots & AE` tab):** Dual-signal cut detection (histogram distance + luminance mean delta), per-shot independent looks/effects, **Copy Look to Shot**, **Match to Shot** (exposure/luma alignment across cuts), and smooth cross-cut parameter blending (`blendFrames`).
+- **Auto-Adjust per Shot:** Non-destructive editable look proposals computed from per-shot luminance, contrast, and highlight headroom.
+- **AE Matte Round-Trip:** Import After Effects Roto Brush alpha mattes (MP4/MOV or PNG sequence) directly into **Group A**, letting every Morphogenesis Subject/World scope and Torus Field immediately follow your AE rotoscope.
+
+### Phase 3 — Texture Lab 4K GPU Treatments, 16-bit PNG & Sharp Subject Edges (`dist/treatments-gl.js`, `dist/png16.js`, `dist/edge-refine.js`)
+- **WebGL2 GPU Treatments (`dist/treatments-gl.js`):** Interactive GPU-accelerated shaders for `marble`, `print`, `darkfield`, `invented`, and `engrave` (**15.3 ms** for 4K Marbled Flow, **22.6 ms** for 4K Print Finish), while master export preserves legacy CPU bit-identity.
+- **True 16-bit RGBA PNG Export (`dist/png16.js`):** Standards-compliant RFC 2083 16-bit/channel RGBA PNG encoder with embedded `sRGB` + `gAMA` chunks (`TorusLab.exportPng16()`).
+- **Full-Res Sharp Subject Edges (`dist/edge-refine.js`):** He–Sun–Tang guided filter refines coarse 256×256 AI tracker masks onto full-resolution plate gradients (measured edge sharpness delta: **224 / 255**).
+
+### Phase 4 — Live Cybermycelium & Unified AE/Lab Presets (`dist/cybermycelium.js`, `dist/fx-defs.js`, `dist/study.js`)
+- **Live Cybermycelium (`dist/cybermycelium.js`):** Footage-guided hyphal growth (edge, highlight, shadow, or uniform fields), anastomosis, Murray's-law tapering, and traveling bioluminescent spores — registered as a native `Grow` layer in Texture Lab, supported in `.torus` study packing (`dist/study.js`), and exposed in Morphogenesis.
+- **Unified Torus FX Vocabulary (`dist/fx-defs.js`):** Additive presets matching the native Apple Silicon After Effects plugins (`Torus Biolume` glow, `Living Chitin` holo, `Biolume Abyss` dither, `Biolume Night` grade) without altering any existing preset or look default.
+
+### Verified Regression Results (`node tests/run_regression.mjs` — 7/7 PASS)
+- `[TEST 1]` Legacy `transdifferentiation.torus` (1920×1080): `cb68c1e7408f266d` — **BIT-IDENTICAL PASS**
+- `[TEST 2]` Transparency Sacred (`cornerA=0, centerA=255`): `bfa0aeb006b9eb10` — **BIT-IDENTICAL PASS**
+- `[TEST 3]` Morphogenesis Looks (`Oracle light`, `Bubble film`, `Cyberdither`, `Clean`) — **4/4 BIT-IDENTICAL PASS**
+- `[TEST 4]` Fresh-Session Determinism (`Marbled + Luma-band`): `3136abb3a2c3 == 3136abb3a2c3` — **PASS**
+- `[TEST 5]` Phase 2 (`Shots=3 [0,10,20]`, `Match=-2 stops`, `Blend=true`, `AEMatte=true`) — **PASS**
+- `[TEST 6]` Phase 3 (4K GPU `Marble=15.3ms`, `Print=22.6ms`, 16-bit PNG `sRGB+RGBA`, `EdgeRefine delta=224`) — **PASS**
+- `[TEST 7]` Phase 4 (`Cybermycelium segs=1910`, `lit=27935`, `cornerA=0`, `det=1729ad1c4ee1`, `presets=true`) — **PASS**
+
+---
 
 Torus Texture Lab is ESO's browser-local editor for compositing Torus artwork. Version 8 layered textures onto one plate. Version 9 turns it into a compositor built around the Torus × Esoviz art guide (v3):
 

@@ -78,7 +78,13 @@
 
         // ---------- zoom and pan ----------
         const view = { z: 1, tx: 0, ty: 0 };
-        const percent = () => { const img = L.state.image; return img ? plate.offsetWidth * view.z / img.naturalWidth * 100 : 100; };
+        const percent = () => {
+            const img = L.state.image;
+            if (!img) return 100;
+            const duo = document.body.classList.contains('compare-duo-active') ? $('duo-canvas-a') : null;
+            const w = (duo && duo.offsetWidth) || plate.offsetWidth;
+            return w * view.z / img.naturalWidth * 100;
+        };
         function applyView() {
             const fitted = view.z === 1 && !view.tx && !view.ty;
             plate.style.transform = fitted ? '' : `translate(${view.tx}px, ${view.ty}px) scale(${view.z})`;
@@ -110,6 +116,7 @@
         $('zoom-out').onclick = () => stepZoom(-1);
         $('zoom-label').onclick = () => (view.z === 1 && !view.tx && !view.ty ? actual() : fit());
         new ResizeObserver(() => applyView()).observe(stage);
+        window.addEventListener('torus:view', () => applyView());
         stage.addEventListener('wheel', e => {
             if (!L.state.image) return;
             if (mod(e) || e.ctrlKey || e.altKey) { e.preventDefault(); zoomAt(view.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 30 ? 0.02 : 0.0018)), e.clientX, e.clientY); return; }
@@ -373,7 +380,7 @@
         })();
 
         // ---------- looks and adding ----------
-        const ORDER = ['refract', 'dof', 'holo', 'glow', 'glare', 'halation', 'grade', 'lut', 'finish', 'grain', 'numogram', 'dither', 'vhs', 'crt'];
+        const ORDER = ['refract', 'dof', 'holo', 'glow', 'glare', 'halation', 'grade', 'lut', 'finish', 'grain', 'cybernetics', 'numogram', 'dither', 'vhs', 'crt'];
         function lookSteps(fx, extra = {}) {
             const steps = [];
             for (const id of ORDER) {
@@ -627,16 +634,30 @@
         const compareSync = () => { const on = $('compare').getAttribute('aria-pressed') === 'true'; };
         new MutationObserver(compareSync).observe($('compare'), { attributes: true });
 
-        // ---------- the ⋯ menu ----------
+        // ---------- the ⋯ menu & Export split menu ----------
+        const EXPORT_MENU = [
+            ['Export PNG (8-bit)', 'Mod+Shift+E', () => L.exportPng(), () => !$('export').disabled],
+            ['Export 16-bit PNG Master', 'Mod+Alt+E', () => L.exportPng16(), () => !$('export').disabled && !!window.TorusPNG16],
+            ['Export Contact Sheet…', '', () => window.TorusVariations?.openContactSheet(), () => !!L.state.image],
+            ['Export fibre passes', '', () => L.exportPasses(), () => !$('export-passes').disabled],
+            null,
+            ['Save .torus study', 'Mod+S', () => L.saveStudy(), () => !$('save-study').disabled],
+        ];
         const MORE = [
             ['Open…', 'Mod+O', () => L.open()], ['Place an image as a cut-out…', 'Mod+Shift+P', () => L.placeImage()], ['Load depth map…', '', () => $('import-depth').click()], null,
-            ['Save study', 'Mod+S', () => L.saveStudy(), () => !$('save-study').disabled], ['Export PNG', 'Mod+Shift+E', () => L.exportPng(), () => !$('export').disabled],
+            ['Save variation snapshot', 'Shift+S', () => window.TorusVariations?.capture(), () => !!L.state.image],
+            ['Variations strip', 'Shift+V', () => window.TorusVariations?.toggle(), null, () => !!window.TorusVariations?.isOpen()],
+            ['Export Contact Sheet…', '', () => window.TorusVariations?.openContactSheet(), () => !!L.state.image], null,
+            ['Save study', 'Mod+S', () => L.saveStudy(), () => !$('save-study').disabled], ['Export PNG (8-bit)', 'Mod+Shift+E', () => L.exportPng(), () => !$('export').disabled],
+            ['Export 16-bit PNG Master', 'Mod+Alt+E', () => L.exportPng16(), () => !$('export').disabled && !!window.TorusPNG16],
             ['Export fibre passes', '', () => L.exportPasses(), () => !$('export-passes').disabled], ['Send to Morphogenesis', '', () => $('send-motion').click(), () => !$('send-motion').disabled], null,
             { sub: 'Preview quality' }, ['Auto (sharper when zoomed in)', '', () => setQuality('auto'), null, () => quality === 'auto'], ['Fast (1250 px)', '', () => setQuality('fast'), null, () => quality === 'fast'], ['Full size', '', () => setQuality('full'), null, () => quality === 'full'], null,
             ['Hide the Layers panel', 'Tab', () => $('maximize').click(), null, () => document.body.classList.contains('expanded')], ['Keyboard shortcuts', '?', () => openCmd('shortcut')],
         ];
         const pop = $('menu-pop');
+        let menuOwner = null;
         function showMenu(items, anchor) {
+            menuOwner = anchor;
             pop.replaceChildren();
             for (const it of items) {
                 if (!it) { pop.append(document.createElement('hr')); continue; }
@@ -647,17 +668,18 @@
                 b.textContent = (checked && checked() ? '✓ ' : '') + label;
                 if (key) { const k = document.createElement('kbd'); k.textContent = keyName(key); b.append(k); }
                 b.disabled = enabled ? !enabled() : false;
-                b.onclick = () => { pop.hidden = true; fn(); };
+                b.onclick = () => { pop.hidden = true; menuOwner = null; fn(); };
                 pop.append(b);
             }
             const r = anchor.getBoundingClientRect();
             pop.hidden = false;
-            pop.style.left = Math.min(window.innerWidth - pop.offsetWidth - 10, r.right - pop.offsetWidth) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+            pop.style.left = Math.max(10, Math.min(window.innerWidth - pop.offsetWidth - 10, r.right - pop.offsetWidth)) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
             pop.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
         }
-        $('more-btn').onclick = () => (pop.hidden ? showMenu(MORE, $('more-btn')) : (pop.hidden = true));
+        $('more-btn').onclick = () => (!pop.hidden && menuOwner === $('more-btn') ? (pop.hidden = true, menuOwner = null) : showMenu(MORE, $('more-btn')));
+        $('export-menu-btn')?.addEventListener('click', () => (!pop.hidden && menuOwner === $('export-menu-btn') ? (pop.hidden = true, menuOwner = null) : showMenu(EXPORT_MENU, $('export-menu-btn'))));
         document.addEventListener('pointerdown', e => {
-            if (!pop.hidden && !e.target.closest('#menu-pop, #more-btn')) pop.hidden = true;
+            if (!pop.hidden && !e.target.closest('#menu-pop, #more-btn, #export-menu-btn')) { pop.hidden = true; menuOwner = null; }
             if (!$('check-pop').hidden && !e.target.closest('#check-pop, #check-chips')) $('check-pop').hidden = true;
         });
         pop.addEventListener('keydown', e => {
@@ -675,7 +697,12 @@
             add('Actions', 'Open an image or study…', () => L.open(), 'Mod+O');
             add('Actions', 'Place an image as a cut-out…', () => L.placeImage(), 'Mod+Shift+P');
             add('Actions', 'Save study', () => L.saveStudy(), 'Mod+S', () => !$('save-study').disabled);
-            add('Actions', 'Export PNG', () => L.exportPng(), 'Mod+Shift+E', () => !$('export').disabled);
+            add('Actions', 'Export PNG (8-bit)', () => L.exportPng(), 'Mod+Shift+E', () => !$('export').disabled);
+            add('Actions', 'Export 16-bit PNG Master', () => L.exportPng16(), 'Mod+Alt+E', () => !$('export').disabled && !!window.TorusPNG16);
+            add('Variations', 'Save variation snapshot', () => window.TorusVariations?.capture(), 'Shift+S', () => !!L.state.image);
+            add('Variations', 'Toggle Variations strip', () => window.TorusVariations?.toggle(), 'Shift+V', () => !!L.state.image);
+            add('Variations', 'Compare side-by-side (2-up)', () => window.TorusVariations?.compare('duo'), '', () => !!L.state.image);
+            add('Variations', 'Export Contact Sheet…', () => window.TorusVariations?.openContactSheet(), '', () => !!L.state.image);
             add('Actions', 'Undo', () => L.undo(), 'Mod+Z', () => L.canUndo());
             add('Actions', 'Redo', () => L.redo(), 'Mod+Shift+Z', () => L.canRedo());
             add('Actions', 'Select the subject', () => setTool('subject'), 'W');
@@ -689,6 +716,7 @@
             add('Layer', 'Apply everywhere', () => setScope('all'), 'Mod+D', () => !!lay());
             add('Layer', 'Reset settings', () => $('reset').click(), '', () => !!lay());
             add('View', 'Fit on screen', fit, 'Mod+0'); add('View', 'Zoom to 100%', actual, 'Mod+1');
+            add('View', 'Cycle canvas backdrop', () => cycleBackdrop(), '');
             add('View', 'Hide or show the Layers panel', () => $('maximize').click(), 'Tab');
             for (const t of TOOLS) if (t !== '|') add('Tools', t.name, () => setTool(t.id), t.key, () => !t.for || t.for.includes(lay()?.mode));
             for (const it of catalogue()) add(it.kind === 'mode' ? 'Add' : it.kind === 'image' ? 'Add' : 'Looks', (it.kind === 'mode' ? 'Add ' : it.kind === 'image' ? '' : 'Apply look: ') + it.name, () => it.kind === 'image' ? L.placeImage() : it.kind === 'mode' ? L.addLayer(it.mode) : applyLook(it.kind, it.name), '', () => !!L.state.image);
@@ -733,13 +761,48 @@
             else if (e.key === 'Enter') { e.preventDefault(); const c = cmdItems[cmdSel]; if (c) { closeCmd(); c.fn(); } }
             else if (e.key === 'Escape') { e.preventDefault(); closeCmd(); }
         };
-        function closeAll() { closeCmd(); closeGallery(); pop.hidden = true; $('check-pop').hidden = true; }
+        function closeAll() { closeCmd(); closeGallery(); window.TorusVariations?.closeContactSheet?.(); pop.hidden = true; menuOwner = null; $('check-pop').hidden = true; }
+
+        // ---------- resizable right panel & canvas backdrop ----------
+        const resizer = $('side-resizer');
+        function setSideWidth(w) {
+            const clamped = Math.max(280, Math.min(480, Math.round(w)));
+            document.documentElement.style.setProperty('--side', clamped + 'px');
+            try { localStorage.setItem('texlab.sideWidth', String(clamped)); } catch {}
+            L.resizePlate();
+        }
+        try { const savedW = Number(localStorage.getItem('texlab.sideWidth')); if (savedW >= 280 && savedW <= 480) document.documentElement.style.setProperty('--side', savedW + 'px'); } catch {}
+        if (resizer) {
+            let rDrag = null;
+            resizer.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                e.preventDefault(); resizer.setPointerCapture(e.pointerId);
+                rDrag = { x: e.clientX, w: $('dock').getBoundingClientRect().width };
+                resizer.classList.add('dragging'); document.body.classList.add('resizing');
+            });
+            resizer.addEventListener('pointermove', e => { if (!rDrag) return; setSideWidth(rDrag.w + (rDrag.x - e.clientX)); });
+            resizer.addEventListener('pointerup', () => { if (!rDrag) return; rDrag = null; resizer.classList.remove('dragging'); document.body.classList.remove('resizing'); });
+            resizer.ondblclick = () => setSideWidth(348);
+        }
+
+        const BGS = [['studio', 'Studio'], ['black', 'Black'], ['mid', 'Mid grey'], ['checker', 'Checker']];
+        let bgIdx = 0;
+        try { const savedBg = localStorage.getItem('texlab.bg'); const i = BGS.findIndex(([k]) => k === savedBg); if (i >= 0) bgIdx = i; } catch {}
+        function applyBackdrop() {
+            const [k, label] = BGS[bgIdx];
+            $('viewport').dataset.bg = k;
+            const lb = $('bg-label'); if (lb) lb.textContent = label;
+            try { localStorage.setItem('texlab.bg', k); } catch {}
+        }
+        function cycleBackdrop() { bgIdx = (bgIdx + 1) % BGS.length; applyBackdrop(); }
+        $('bg-cycle')?.addEventListener('click', cycleBackdrop);
+        applyBackdrop();
 
         // ---------- keyboard ----------
         const TOOL_KEYS = Object.fromEntries(TOOLS.filter(t => t !== '|').map(t => [t.key.toLowerCase(), t.id]));
         document.addEventListener('keydown', e => {
             if (e.key === ' ' && !typing(e) && !e.repeat) { spaceHeld = true; stage.classList.add('hand'); }
-            if (!$('gallery').hidden || !$('cmdk').hidden) { if (e.key === 'Escape') closeAll(); return; }
+            if (!$('gallery').hidden || !$('cmdk').hidden || ($('sheet-modal') && !$('sheet-modal').hidden)) { if (e.key === 'Escape') closeAll(); return; }
             if (mod(e) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
             if (typing(e)) return;
             const k = e.key.toLowerCase();
@@ -748,6 +811,7 @@
                 if ((k === 'z' && e.shiftKey) || (k === 'y' && !mac)) { e.preventDefault(); L.redo(); return; }
                 if (k === 'o') { e.preventDefault(); L.open(); return; }
                 if (k === 's') { e.preventDefault(); if (!$('save-study').disabled) L.saveStudy(); return; }
+                if (k === 'e' && e.altKey) { e.preventDefault(); if (!$('export').disabled) L.exportPng16(); return; }
                 if (k === 'e' && e.shiftKey) { e.preventDefault(); if (!$('export').disabled) L.exportPng(); return; }
                 if (k === 'p' && e.shiftKey) { e.preventDefault(); L.placeImage(); return; }
                 if (k === 'j') { e.preventDefault(); if (lay()) L.duplicateLayer(lay().id); return; }
@@ -762,6 +826,8 @@
                 return;
             }
             if (e.altKey) return;
+            if (e.shiftKey && k === 's') { e.preventDefault(); window.TorusVariations?.capture(); return; }
+            if (e.shiftKey && k === 'v') { e.preventDefault(); window.TorusVariations?.toggle(); return; }
             if (e.key === 'Escape') { closeAll(); if (tool !== 'move') setTool('move'); return; }
             if (e.key === 'Delete' || e.key === 'Backspace') { if (lay() && !e.target.closest('#plate')) { e.preventDefault(); L.removeLayer(lay().id); } return; }
             if (e.key === '\\') { e.preventDefault(); L.toggleCompare(); return; }

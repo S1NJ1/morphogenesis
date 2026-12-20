@@ -1,7 +1,7 @@
 // Layers as cards, topmost first. Each card shows the layer's thumbnail, name, where it applies and its opacity;
 // the selected card opens to hold the inspector (blend, opacity, scope, settings, region, about), which is one
 // persistent element moved between cards so every control keeps its listeners.
-function createLayerPanel({ presets, layers, selectedId, add, select, move, remove, toggle, intensity, undoRemove, rename, blend, duplicate }) {
+function createLayerPanel({ presets, layers, selectedId, add, select, move, remove, toggle, solo, intensity, undoRemove, rename, blend, duplicate }) {
     const $ = (id) => document.getElementById(id), list = $('layers');
     const ns = 'http://www.w3.org/2000/svg';
     const EYE = 'M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6S2 12 2 12z M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
@@ -9,7 +9,7 @@ function createLayerPanel({ presets, layers, selectedId, add, select, move, remo
     const G = window.TorusGfx, isFx = (mode) => !!G?.isFx(mode);
     const FX_TILES = { glow: ['#f6d27a', '#5a3b12', '✺'], glare: ['#fff2c4', '#2d2a4a', '✷'], halation: ['#ff8a5c', '#3b1410', '◉'], refract: ['#9fe8ff', '#3a2a6a', '◈'],
         dof: ['#9bb3d8', '#18202e', '◎'], holo: ['#ff9ad5', '#58c8ff', '◇'], grade: ['#e9dfc4', '#18233d', '◐'], lut: ['#d9b48a', '#3d2a1b', '▤'], finish: ['#ececec', '#222', '☼'],
-        grain: ['#bdbdbd', '#3a3a3a', '⁘'], dither: ['#a8e39b', '#0f1628', '▦'], vhs: ['#ff5e9a', '#2b6cff', '≋'], crt: ['#7cff9a', '#08140c', '▥'], numogram: ['#d8aa52', '#0f1628', '9'] };
+        grain: ['#bdbdbd', '#3a3a3a', '⁘'], dither: ['#a8e39b', '#0f1628', '▦'], vhs: ['#ff5e9a', '#2b6cff', '≋'], crt: ['#7cff9a', '#08140c', '▥'], cybernetics: ['#5ce6d6', '#0b1e28', '⌬'], numogram: ['#d8aa52', '#0f1628', '9'] };
     const tileCache = new Map();
     function fxTile(mode) {
         if (tileCache.has(mode)) return tileCache.get(mode);
@@ -50,7 +50,9 @@ function createLayerPanel({ presets, layers, selectedId, add, select, move, remo
         v = Math.max(0, Math.min(100, Math.round(v)));
         if (l.id === selectedId() && !opac.classList.contains('editing')) opac.textContent = v + '%';
         intensity(l.id, v);
-        const pct = list.querySelector('[data-layer-id="' + l.id + '"] .pct'); if (pct) pct.textContent = v + '%';
+        const cardEl = list.querySelector('[data-layer-id="' + l.id + '"]');
+        const pct = cardEl?.querySelector('.pct'); if (pct) pct.textContent = v + '%';
+        const bar = cardEl?.querySelector('.lbar'); if (bar) bar.style.setProperty('--op', v + '%');
     }
     // shell.js loads after this panel is built, so the scrubbers are wired once it exists.
     const scrubOpacity = (el, id) => window.TorusShell?.scrubbable(el, {
@@ -91,13 +93,16 @@ function createLayerPanel({ presets, layers, selectedId, add, select, move, remo
             const pct = document.createElement('span'); pct.className = 'pct'; pct.textContent = l.settings.intensity + '%'; pct.title = 'Opacity: drag left or right, or click to type';
             pct.tabIndex = 0; pct.setAttribute('role', 'spinbutton'); pct.setAttribute('aria-label', l.name + ' opacity');
             scrubOpacity(pct, l.id);
+            const soloId = window.TorusLab?.soloId;
             const eye = document.createElement('button');
             eye.type = 'button'; eye.className = 'eye'; eye.dataset.action = 'visibility';
-            eye.title = (l.visible ? 'Hide ' : 'Show ') + l.name; eye.setAttribute('aria-label', eye.title); eye.setAttribute('aria-pressed', String(l.visible));
+            if (soloId === l.id) { eye.classList.add('soloed'); card.classList.add('soloed'); }
+            eye.title = (l.visible ? 'Hide ' : 'Show ') + l.name + ' · Alt-click to solo'; eye.setAttribute('aria-label', eye.title); eye.setAttribute('aria-pressed', String(l.visible));
             eye.append(svgIcon(l.visible ? EYE : EYE_OFF));
-            eye.onclick = () => toggle(l.id);
+            eye.onclick = (e) => { if (e.altKey && solo) solo(l.id); else toggle(l.id); };
             head.append(pick, pct, eye);
-            card.append(head);
+            const bar = document.createElement('div'); bar.className = 'lbar'; bar.style.setProperty('--op', (l.visible ? l.settings.intensity : 0) + '%');
+            card.append(head, bar);
             if (l.id === active) { const body = document.createElement('div'); body.className = 'lbody'; body.append(insp); card.append(body); }
             pick.draggable = true; pick.title = 'Click to edit · double-click to rename · drag to reorder';
             pick.ondragstart = (e) => { dragged = l.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.id); };
@@ -108,6 +113,7 @@ function createLayerPanel({ presets, layers, selectedId, add, select, move, remo
             list.append(card);
         }
         $('empty-layers').hidden = !!stack.length;
+        const cnt = $('layer-count'); if (cnt) { cnt.textContent = String(stack.length); cnt.hidden = !stack.length; }
         const idx = sel ? stack.indexOf(sel) : -1;
         $('layer-up').disabled = idx < 0 || idx === stack.length - 1;
         $('layer-down').disabled = idx <= 0;

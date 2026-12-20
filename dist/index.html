@@ -7,7 +7,7 @@
   <title>Torus · Texture Lab</title>
   <link rel="icon" type="image/png" href="torus-logo-black.png">
   <link rel="icon" type="image/png" href="torus-logo-white.png" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="studio.css?v=20261217c">
 </head>
 <body>
 <svg class="icon-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -52,6 +52,12 @@
   <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 8h11m-3-3 3 3-3 3M17 16H6m3-3-3 3 3 3"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-duo" viewBox="0 0 24 24"><rect x="3" y="5" width="7.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="7.5" height="14" rx="1.5"/></symbol>
 </svg>
 <header class="topbar">
   <div class="tb-left">
@@ -66,7 +72,11 @@
     <button id="redo-btn" class="ib" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
     <span class="sep"></span>
     <span class="zoom-ctl"><button id="zoom-out" class="ib" title="Zoom out (Ctrl+−)" aria-label="Zoom out">−</button><button id="zoom-label" class="zoomv" title="Fit on screen (Ctrl+0)">Fit</button><button id="zoom-in" class="ib" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button></span>
-    <button id="compare" class="tb-toggle" aria-pressed="false" disabled title="Compare with the original (\\)"><svg><use href="#i-split"/></svg><span>Compare</span></button>
+    <button id="compare" class="tb-toggle" aria-pressed="false" disabled title="Compare wipe or side-by-side (\\)"><svg><use href="#i-split"/></svg><span>Compare</span></button>
+    <div class="vars-ctl">
+      <button id="vars-toggle" class="tb-toggle" aria-pressed="false" title="Variations & contact sheets (Shift+V)"><svg><use href="#i-grid"/></svg><span>Variations</span><span id="vars-count" class="count-pill" hidden>0</span></button>
+      <button id="snap-btn" class="ib snap-ib" title="Save snapshot variation (Shift+S)" aria-label="Save variation snapshot"><svg><use href="#i-snap"/></svg></button>
+    </div>
     <button id="check-toggle" class="tb-toggle" aria-pressed="false" title="Cold read: where a stranger's eye goes (Ctrl+Shift+C)"><svg><use href="#i-eye"/></svg><span>Check</span></button>
     <div id="check-chips" class="check-chips" hidden></div>
   </div>
@@ -75,14 +85,17 @@
     <button id="install-app" class="ghost" hidden title="Install the Lab as an app from the Claude desktop app">Install</button>
     <button id="import" class="ghost" title="Open an image or a saved Torus study (Ctrl+O)"><svg><use href="#i-import"/></svg><span>Open</span></button>
     <button id="more-btn" class="ib" title="More" aria-label="More" aria-haspopup="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
-    <button class="primary" id="export" disabled title="Export PNG at full resolution (Ctrl+Shift+E)"><span>Export</span></button>
+    <div class="export-split">
+      <button class="primary" id="export" disabled title="Export PNG at full resolution (Ctrl+Shift+E)"><span>Export</span></button>
+      <button class="primary-caret" id="export-menu-btn" aria-label="Export options" aria-haspopup="menu" title="Export 8-bit, 16-bit PNG, Contact Sheet or Study"><svg><use href="#i-chevron"/></svg></button>
+    </div>
   </div>
 </header>
 <main class="ws">
   <section class="viewport" id="viewport" aria-label="Artwork">
     <div class="stage" id="stage">
       <div class="plate" id="plate">
-        <canvas id="art" aria-label="Processed artwork preview"></canvas><canvas id="before" aria-label="Original artwork"></canvas>
+        <canvas id="art" aria-label="Processed artwork preview"></canvas><canvas id="compare-b" hidden aria-label="Right side comparison preview"></canvas><canvas id="before" aria-label="Original artwork"></canvas>
         <canvas id="attention-layer" hidden aria-hidden="true"></canvas>
         <canvas id="route-layer" tabindex="0" hidden aria-label="Fibre editor. Arrow keys choose a fibre, junction or direction. Enter applies, Escape closes."></canvas>
         <canvas id="guide-layer" hidden tabindex="0" aria-label="Growth guide brush. Arrow keys move, Space paints, Escape finishes."></canvas>
@@ -93,6 +106,16 @@
         <button id="origin-picker" hidden aria-label="Place growth origin. Use arrow keys to move and Enter to confirm."><span></span></button>
         <div class="comparison"><span class="tag-original">Original</span><span class="tag-texture">Now</span><span class="divider"><b>‹ ›</b></span><input id="wipe" aria-label="Original and texture comparison position" type="range" min="0" max="100" value="50"></div>
       </div>
+      <div id="compare-duo" class="compare-duo" hidden aria-label="Side by side comparison">
+        <div class="duo-pane">
+          <div class="duo-head"><span id="duo-label-a" class="duo-badge">A · Original</span><button id="duo-keep-a" class="duo-keep" type="button" hidden>Load into stack</button></div>
+          <div class="duo-frame"><canvas id="duo-canvas-a"></canvas></div>
+        </div>
+        <div class="duo-pane">
+          <div class="duo-head"><span id="duo-label-b" class="duo-badge">B · Current</span><button id="duo-keep-b" class="duo-keep" type="button" hidden>Load into stack</button></div>
+          <div class="duo-frame"><canvas id="duo-canvas-b"></canvas></div>
+        </div>
+      </div>
       <div class="drop-hint">Drop an image to open it</div>
       <div class="bars">
         <div id="route-bar" class="floatbar" hidden><span id="route-instruction" aria-live="polite"></span><button id="close-route" type="button">Cancel</button></div>
@@ -101,15 +124,52 @@
         <div id="painting-bar" class="floatbar" hidden><span id="painting-mode"></span><button id="finish-paint" type="button">Done</button></div>
       </div>
     </div>
+    <div id="compare-bar" class="compare-bar" hidden>
+      <div class="cmp-seg" role="group" aria-label="Comparison view">
+        <button type="button" data-cmp-mode="wipe" aria-pressed="true" title="Split wipe divider"><svg><use href="#i-split"/></svg><span>Wipe</span></button>
+        <button type="button" data-cmp-mode="duo" aria-pressed="false" title="Side by side 2-up"><svg><use href="#i-duo"/></svg><span>Side by side</span></button>
+      </div>
+      <span class="cmp-sep"></span>
+      <div class="cmp-picks">
+        <label class="cmp-pick"><span>A</span><select id="cmp-left" aria-label="Left comparison source"></select></label>
+        <button id="cmp-use-a" class="cmp-use" type="button" hidden>Use A</button>
+        <button id="cmp-swap" class="ib sm" type="button" title="Swap A and B" aria-label="Swap A and B"><svg><use href="#i-swap"/></svg></button>
+        <label class="cmp-pick"><span>B</span><select id="cmp-right" aria-label="Right comparison source"></select></label>
+        <button id="cmp-use-b" class="cmp-use" type="button" hidden>Use B</button>
+      </div>
+      <button id="cmp-close" class="ib sm cmp-x" type="button" title="Exit compare (\\)" aria-label="Close compare"><svg><use href="#i-close"/></svg></button>
+    </div>
     <div class="dock-bottom">
       <div id="tool-opts" class="tool-opts" hidden></div>
       <nav class="toolbar" id="toolbar" aria-label="Tools"></nav>
     </div>
-    <div class="corner-status"><span id="zoom-status">Fit</span><span id="file-size" class="mono"></span></div>
+    <section id="vars-tray" class="vars-tray" hidden aria-label="Variations">
+      <div class="vars-rail">
+        <div class="vars-rail-head">
+          <h3>Variations</h3>
+          <button id="vars-filter-star" class="vfilter" type="button" aria-pressed="false" hidden title="Show starred variations only">★ 0</button>
+          <button id="vars-close" class="ib sm" type="button" title="Hide variations (Shift+V)" aria-label="Hide variations"><svg><use href="#i-close"/></svg></button>
+        </div>
+        <button id="vars-snap-btn" class="vbtn primary-sm" type="button" title="Capture current layer stack (Shift+S)"><svg><use href="#i-snap"/></svg><span>Save snapshot</span></button>
+        <div class="vars-rail-row">
+          <button id="vars-compare-btn" class="vbtn" type="button" title="Compare two variations side-by-side"><svg><use href="#i-duo"/></svg><span>Compare</span></button>
+          <button id="vars-sheet-btn" class="vbtn" type="button" disabled title="Export labelled contact sheet PNG"><svg><use href="#i-grid"/></svg><span>Sheet</span></button>
+        </div>
+      </div>
+      <div class="vars-scroll">
+        <div id="vars-strip" class="vars-strip"></div>
+        <p id="vars-empty" class="vars-empty">Save snapshots as you explore looks, compare any two side-by-side, and export a labelled contact sheet.</p>
+      </div>
+    </section>
+    <div class="vp-foot">
+      <footer class="statusline"><i id="status-dot"></i><span id="status" role="status">Preparing workspace</span></footer>
+      <div class="corner-status"><button id="bg-cycle" class="bg-cycle" type="button" title="Cycle canvas backdrop (Charcoal / Black / Mid grey / Checker)"><i class="bg-swatch"></i><span id="bg-label">Studio</span></button><span id="zoom-status">Fit</span><span id="file-size" class="mono"></span></div>
+    </div>
   </section>
+  <div id="side-resizer" class="side-resizer" role="separator" aria-orientation="vertical" aria-label="Resize layers panel" title="Drag to resize · double-click to reset"></div>
   <aside class="side" id="dock" aria-label="Layers">
     <div class="side-head">
-      <h2>Layers</h2>
+      <h2>Layers <span id="layer-count" class="layer-count" hidden>0</span></h2>
       <button id="add-btn" class="add" title="Add an effect, look, texture or image (A)"><svg><use href="#i-plus"/></svg><span>Add</span></button>
     </div>
     <div class="side-scroll">
@@ -136,12 +196,13 @@
     <div class="insp-row">
       <label class="mini">Blend<select id="layer-blend" aria-label="Blend mode"></select></label>
       <label class="mini">Opacity<span class="scrub" id="layer-opacity" tabindex="0" role="spinbutton" aria-label="Opacity">100%</span></label>
-      <span class="spacer"></span>
-      <button class="ib sm" id="layer-dup" title="Duplicate (Ctrl+J)" aria-label="Duplicate layer"><svg><use href="#i-dup"/></svg></button>
-      <button class="ib sm" id="layer-up" title="Move up (Ctrl+])" aria-label="Move layer up"><svg><use href="#i-up"/></svg></button>
-      <button class="ib sm" id="layer-down" title="Move down (Ctrl+[)" aria-label="Move layer down"><svg><use href="#i-down"/></svg></button>
-      <button class="ib sm" id="reset" title="Reset settings" aria-label="Reset settings"><svg><use href="#i-reset"/></svg></button>
-      <button class="ib sm danger" id="layer-delete" title="Delete (Delete)" aria-label="Delete layer"><svg><use href="#i-trash"/></svg></button>
+      <span class="insp-actions">
+        <button class="ib sm" id="layer-dup" title="Duplicate (Ctrl+J)" aria-label="Duplicate layer"><svg><use href="#i-dup"/></svg></button>
+        <button class="ib sm" id="layer-up" title="Move up (Ctrl+])" aria-label="Move layer up"><svg><use href="#i-up"/></svg></button>
+        <button class="ib sm" id="layer-down" title="Move down (Ctrl+[)" aria-label="Move layer down"><svg><use href="#i-down"/></svg></button>
+        <button class="ib sm" id="reset" title="Reset settings" aria-label="Reset settings"><svg><use href="#i-reset"/></svg></button>
+        <button class="ib sm danger" id="layer-delete" title="Delete (Delete)" aria-label="Delete layer"><svg><use href="#i-trash"/></svg></button>
+      </span>
     </div>
     <div class="scope" id="scope" role="radiogroup" aria-label="Where this layer applies">
       <button type="button" data-scope="all" role="radio">Everywhere</button><button type="button" data-scope="subject" role="radio">Subject</button><button type="button" data-scope="world" role="radio">World</button><button type="button" data-scope="custom" role="radio" hidden>Custom</button>
@@ -210,15 +271,42 @@
 <div class="cmdk" id="cmdk" hidden role="dialog" aria-modal="true" aria-label="Search actions">
   <div class="cmdk-card"><label class="cmdk-in"><svg><use href="#i-search"/></svg><input id="cmdk-q" placeholder="Type an action, effect or look" aria-label="Search actions"></label><div id="cmdk-list" class="cmdk-list" role="listbox"></div></div>
 </div>
+<div class="sheet-modal" id="sheet-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div><h2 id="sheet-title">Contact Sheet</h2><span id="sheet-info" class="sheet-info">Preparing preview…</span></div>
+      <button class="ib" id="sheet-close" aria-label="Close contact sheet"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-stage"><canvas id="sheet-preview"></canvas></div>
+      <div class="sheet-controls">
+        <div class="sheet-group">
+          <h4>Frames</h4>
+          <label class="chk"><input type="checkbox" id="sheet-inc-orig" checked><span>Include Original (00)</span></label>
+          <label class="chk"><input type="checkbox" id="sheet-inc-cur"><span>Include unsaved Current</span></label>
+          <label class="chk"><input type="checkbox" id="sheet-starred"><span>Starred keepers only</span></label>
+        </div>
+        <div class="sheet-group">
+          <h4>Layout</h4>
+          <label class="chk"><input type="checkbox" id="sheet-recipes" checked><span>Show layer recipes</span></label>
+          <label class="sheet-field"><span>Columns</span><select id="sheet-cols"><option value="auto">Auto grid</option><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>
+          <label class="sheet-field"><span>Resolution</span><select id="sheet-width"><option value="2400">2K Review (2400 px)</option><option value="3840">4K Master (3840 px)</option></select></label>
+        </div>
+        <div class="sheet-foot">
+          <button id="sheet-export" class="primary sheet-go" type="button">Export Contact Sheet PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="pop" id="check-pop" hidden><div id="check-panel"><p class="check-h">2-second read, at feed size</p><canvas id="check-thumb"></canvas><p class="check-h">Values in six tones</p><canvas id="check-values"></canvas><dl id="check-lines"></dl></div></div>
 <div class="menu-pop" id="menu-pop" hidden role="menu"></div>
 <select id="view-mode" hidden aria-hidden="true"><option value="result">Result</option><option value="check">Check</option></select>
 <button id="maximize" hidden aria-pressed="false">Hide panels</button>
-<footer class="statusline"><i id="status-dot"></i><span id="status" role="status">Preparing workspace</span></footer>
 <input id="curve-input" type="file" accept=".svg,image/svg+xml" hidden>
 <input id="asset-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden><input id="mask-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
 <input id="image-input" type="file" accept=".torus,.zip,image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden><input id="depth-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
 <div class="notice" role="alert" id="notice" hidden></div>
-<script defer src="specimen.js"></script><script defer src="texture.js"></script><script defer src="route-material.js"></script><script defer src="anatomy.js"></script><script defer src="physarum.js"></script><script defer src="guide.js"></script><script defer src="study.js"></script><script defer src="passes.js"></script><script defer src="route-editor.js"></script><script defer src="colony.js"></script><script defer src="treatments.js"></script><script defer src="motion-gl.js"></script><script defer src="fx-defs.js"></script><script defer src="gfx.js"></script><script defer src="smart.js"></script><script defer src="models.js"></script><script defer src="tracker-ai.js"></script><script defer src="attention-ai.js"></script><script defer src="compose-ui.js"></script><script defer src="layer-stack.js"></script><script defer src="layer-panel.js"></script><script defer src="handoff.js"></script><script defer src="studio.js"></script><script defer src="shell.js"></script><script defer src="ground.js"></script>
+<script defer src="specimen.js"></script><script defer src="texture.js"></script><script defer src="route-material.js"></script><script defer src="anatomy.js"></script><script defer src="physarum.js"></script><script defer src="guide.js"></script><script defer src="study.js"></script><script defer src="passes.js"></script><script defer src="route-editor.js"></script><script defer src="colony.js"></script><script defer src="treatments-gl.js?v=20261202b"></script><script defer src="png16.js"></script><script defer src="edge-refine.js"></script><script defer src="treatments.js?v=20261202b"></script><script defer src="cybermycelium.js?v=20261202b"></script><script defer src="motion-gl.js?v=20261203"></script><script defer src="fx-defs.js?v=20261203"></script><script defer src="gfx.js?v=20261203"></script><script defer src="smart.js"></script><script defer src="models.js"></script><script defer src="tracker-ai.js"></script><script defer src="attention-ai.js"></script><script defer src="compose-ui.js"></script><script defer src="layer-stack.js"></script><script defer src="layer-panel.js?v=20261217b"></script><script defer src="handoff.js"></script><script defer src="studio.js?v=20261217b"></script><script defer src="variations.js?v=20261217c"></script><script defer src="shell.js?v=20261217c"></script><script defer src="ground.js"></script>
 </body>
 </html>

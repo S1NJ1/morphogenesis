@@ -31,8 +31,10 @@
         return v[key];
     }
     function resolveFx(fx, frame) {
+        const srcFx = (state.shots && state.shots.length > 1 && window.TorusShotsAE)
+            ? window.TorusShotsAE.resolveShotFx(window.TorusMotionLab, fx, frame) : fx;
         const out = {};
-        for (const [id, v] of Object.entries(fx)) {
+        for (const [id, v] of Object.entries(srcFx)) {
             out[id] = { ...v };
             for (const key of Object.keys(v.keys || {})) out[id][key] = keyedValue(v, key, frame);
         }
@@ -506,10 +508,10 @@
             row.append(label, g); box.append(row);
         }
     }
-    const usedGroups = () => state.passes?.crypto ? GROUPS.filter(G => Object.values(state.passes.groups || {}).some(l => l.includes(G))) : state.subject ? ['A'] : [];
-    // Group A exists when Blender's Cryptomatte puts objects in it, or when a subject was tracked in the video.
+    const usedGroups = () => state.passes?.crypto ? GROUPS.filter(G => Object.values(state.passes.groups || {}).some(l => l.includes(G))) : (state.aeMatte || state.subject) ? ['A'] : [];
+    // Group A exists when Blender's Cryptomatte puts objects in it, an AE Roto matte is loaded, or a subject was tracked.
     const hasGroupA = () => usedGroups().includes('A');
-    const groupAName = (inside = true) => state.passes?.crypto ? (inside ? 'Group A' : 'All but group A') : (inside ? 'Tracked subject' : 'All but the subject');
+    const groupAName = (inside = true) => state.passes?.crypto ? (inside ? 'Group A' : 'All but group A') : state.aeMatte ? (inside ? 'AE Matte (Subject)' : 'All but AE Matte') : (inside ? 'Tracked subject' : 'All but the subject');
     // The tracked subject as a group-A mask (red channel), with its silhouette for the Torus field; a few frames cached.
     const subjectCache = new Map();
     function subjectFor(i) {
@@ -528,10 +530,15 @@
     async function passesFor(i, fw, fh) {
         const P = state.passes;
         if (!P) {
-            if (!state.depthAI && !state.subject) return null;
+            if (!state.depthAI && !state.subject && !state.aeMatte) return null;
             const out = {};
             if (state.depthAI) out.depth = depthAIFor(i);
-            const sub = subjectFor(i); if (sub) Object.assign(out, sub);
+            if (state.aeMatte) {
+                const am = await state.aeMatte.frameMask(i, groupShape);
+                if (am) Object.assign(out, am);
+            } else {
+                const sub = subjectFor(i); if (sub) Object.assign(out, sub);
+            }
             return out;
         }
         const key = i + '|' + fw + 'x' + fh;
@@ -1119,7 +1126,7 @@
     // Monitor resolution, as Premiere's playback resolution: Auto (up to 1280 px), or the clip (up to 1920 px) at Full, 1/2 or 1/4.
     const viewSize = () => { const long = Math.max(state.clip.W0, state.clip.H0), r = $('res')?.value || 'auto'; return sizeFor(r === 'auto' ? Math.min(1280, long) : Math.max(160, Math.round(Math.min(1920, long) * Number(r)))); };
     let showId = 0, showTimer = 0;
-    async function showFrame(i, immediate) {
+    async function showFrame(i, immediate, live = false) {
         if (!state.clip) return;
         state.index = i; $('scrub').value = i; label(i);
         const p = state.preview;
@@ -1128,25 +1135,26 @@
         const src = await state.clip.frame(i, W, H);
         if (id !== showId) return;
         const look = lookActive();
+        const tSec = i / state.clip.fps;
         if (!look) {
-            // Effects alone are fast enough to follow the scrub. Time effects need a preview to show.
+            // Effects alone are fast enough to follow scrub & live playback.
             try {
                 const engine = engineFor(W, H);
-                engine.reset();
+                if (!live) engine.reset();
                 const passes = await passesFor(i, 16, 16).catch(() => null);
                 const rfx = resolveFx(state.fx, i);
-                engine.frame(src, null, engineFx(rfx, 0), { t: i / state.clip.fps, frameIndex: i, sound: soundAt(i), passes: passes && { depth: passes.depth, mask: passes.mask }, overlay: rfx.field.on ? drawTorusField(fieldCanvas, W, H, rfx.field, i / state.clip.fps, passes?.shape) : null });
-                const result = await createImageBitmap(applyLayers(engine.canvas, i, W, H, { passes, fps: state.clip.fps, reset: true }));
+                engine.frame(src, null, engineFx(rfx, tSec), { t: tSec, frameIndex: i, sound: soundAt(i), passes: passes && { depth: passes.depth, mask: passes.mask }, overlay: rfx.field.on ? drawTorusField(fieldCanvas, W, H, rfx.field, tSec, passes?.shape) : null });
+                const result = await createImageBitmap(applyLayers(engine.canvas, i, W, H, { passes, fps: state.clip.fps, reset: !live }));
                 if (id !== showId) { result.close(); return; }
                 paint({ src, result });
                 // Kept until the next frame replaces it, so the monitor can re-show it another way (Compare, Depth).
                 state.heldBitmap?.close(); state.heldBitmap = result;
-                status(temporal(state.fx) || state.layers.some(L => temporal(L.fx)) ? 'Echoes, time effects, meltdown and phosphor persistence build up over frames. Render In to Out (Enter) to see them.' : 'Ready');
+                if (!live) status(temporal(state.fx) || state.layers.some(L => temporal(L.fx)) ? 'Space plays live · Render In to Out (Enter) caches full-speed playback.' : 'Ready');
             } catch (e) { console.error(e); report(e.message); paint({ src }); }
             return;
         }
         paint({ src });
-        if (state.busy) return;
+        if (state.busy || live) return;
         clearTimeout(showTimer);
         showTimer = setTimeout(async () => {
             if (id !== showId || state.busy) return;
@@ -1160,7 +1168,7 @@
                 const engine = engineFor(W, H);
                 engine.reset();
                 const rfx = resolveFx(state.fx, i);
-                engine.frame(out, null, engineFx(rfx, 0), { t: i / state.clip.fps, frameIndex: i, sound: soundAt(i), passes: passes && { depth: passes.depth, mask: passes.mask }, overlay: rfx.field.on ? drawTorusField(fieldCanvas, W, H, rfx.field, i / state.clip.fps, passes?.shape) : null });
+                engine.frame(out, null, engineFx(rfx, tSec), { t: tSec, frameIndex: i, sound: soundAt(i), passes: passes && { depth: passes.depth, mask: passes.mask }, overlay: rfx.field.on ? drawTorusField(fieldCanvas, W, H, rfx.field, tSec, passes?.shape) : null });
                 paint({ src, result: applyLayers(engine.canvas, i, W, H, { passes, fps: state.clip.fps, reset: true }) });
                 status('Frame rendered in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s. Render In to Out (Enter) to see it move.');
             } catch (e) { console.error(e); if (id === showId) { report('This frame could not render. ' + e.message); status('Ready'); } }
@@ -1219,36 +1227,68 @@
         stopPlayback();
         for (const f of state.preview?.frames || []) { f.src.close?.(); f.result?.close?.(); f.conf?.close?.(); }
         state.preview = null;
-        $('play').disabled = true;
+        $('play').disabled = !state.clip || state.busy || state.clip.count <= 1;
         if ($('preview-band')) $('preview-band').hidden = true;
     }
-    let raf = 0;
+    let raf = 0, playToken = 0;
     function stopPlayback() {
+        playToken++;
         state.playing = false; cancelAnimationFrame(raf); window.TorusSound?.stop();
         $('play').querySelector('use').setAttribute('href', '#i-play');
-        $('play').setAttribute('aria-label', 'Play the rendered preview'); $('play').title = 'Play the rendered preview';
+        $('play').setAttribute('aria-label', 'Play / Stop (Space)'); $('play').title = 'Play / Stop (Space)';
     }
     function play() {
-        const p = state.preview;
-        if (!p) return;
         if (state.playing) { stopPlayback(); return; }
+        if (!state.clip || state.busy) return;
+        const p = state.preview;
+        if (p) {
+            state.playing = true;
+            $('play').querySelector('use').setAttribute('href', '#i-pause');
+            $('play').setAttribute('aria-label', 'Pause'); $('play').title = 'Pause';
+            const fps = state.clip.fps, t0 = performance.now();
+            let k = Math.max(0, state.index - p.start);
+            if (k >= p.frames.length - 1) k = 0;
+            const from = k;
+            let last = -1;
+            const soundFrom = n => { if (state.sound) TorusSound.play(state.sound.buffer, (p.start + n) / fps + (state.sound.offset || 0)); };
+            soundFrom(from);
+            const tick = now => {
+                if (!state.playing) return;
+                const n = (from + Math.floor((now - t0) * fps / 1000)) % p.frames.length;
+                if (n !== last) { if (n < last) soundFrom(n); last = n; state.index = p.start + n; $('scrub').value = state.index; label(state.index); paint(p.frames[n]); }
+                raf = requestAnimationFrame(tick);
+            };
+            raf = requestAnimationFrame(tick);
+            return;
+        }
+        // Live playback directly from the uploaded video clip with real-time WebGL2 effects!
+        if (state.clip.count <= 1) return;
         state.playing = true;
+        const token = ++playToken;
         $('play').querySelector('use').setAttribute('href', '#i-pause');
         $('play').setAttribute('aria-label', 'Pause'); $('play').title = 'Pause';
-        const fps = state.clip.fps, t0 = performance.now();
-        let k = Math.max(0, state.index - p.start);
-        if (k >= p.frames.length - 1) k = 0;
-        const from = k;
-        let last = -1;
-        const soundFrom = n => { if (state.sound) TorusSound.play(state.sound.buffer, (p.start + n) / fps + (state.sound.offset || 0)); };
-        soundFrom(from);
-        const tick = now => {
-            if (!state.playing) return;
-            const n = (from + Math.floor((now - t0) * fps / 1000)) % p.frames.length;
-            if (n !== last) { if (n < last) soundFrom(n); last = n; state.index = p.start + n; $('scrub').value = state.index; label(state.index); paint(p.frames[n]); }
-            raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
+        const fps = state.clip.fps, frameMs = 1000 / Math.max(1, fps);
+        const [start, end] = workArea();
+        let cur = state.index;
+        if (cur < start || cur >= end) cur = start;
+        const soundFrom = idx => { if (state.sound) TorusSound.play(state.sound.buffer, idx / fps + (state.sound.offset || 0)); };
+        soundFrom(cur);
+        status(lookActive() ? 'Playing clip live (Render In to Out to preview the Texture Lab look in motion)' : 'Playing live…');
+        (async () => {
+            let first = true;
+            while (state.playing && token === playToken && state.clip) {
+                const t0 = performance.now();
+                await showFrame(cur, true, !first);
+                first = false;
+                if (!state.playing || token !== playToken) break;
+                const next = cur + 1 > end ? start : cur + 1;
+                if (next < cur) { first = true; soundFrom(next); }
+                cur = next;
+                const delay = Math.max(0, frameMs - (performance.now() - t0));
+                if (delay > 4) await new Promise(r => setTimeout(r, delay));
+                else await new Promise(r => { raf = requestAnimationFrame(r); });
+            }
+        })();
     }
 
     // ---------- preview ----------
@@ -1263,6 +1303,7 @@
     function syncButtons() {
         const ready = !!state.clip && !state.busy;
         $('render-preview').disabled = !ready; $('export').disabled = !ready; $('export-open').disabled = !ready;
+        $('play').disabled = !ready || state.clip.count <= 1;
         for (const id of ['mark-in', 'mark-out', 'go-in', 'go-out', 'step-back', 'step-fwd', 'compare-btn']) $(id).disabled = !state.clip;
         const on = EFFECTS.filter(e => !e.always && state.fx[e.id].on).length;
         const parts = [on && on + (on === 1 ? ' effect' : ' effects'), state.look && 'a look', state.layers.length && state.layers.length + (state.layers.length === 1 ? ' adjustment layer' : ' adjustment layers')].filter(Boolean);
@@ -2744,8 +2785,7 @@
             if (onButton && k === ' ') return;
             e.preventDefault();
             if (k === 'k') { stopPlayback(); return; }
-            if (state.preview) { if (k === 'l' && state.playing) return; play(); }
-            else if (state.clip) status('Render In to Out first (Enter), then Space plays it.');
+            if (state.clip && !state.busy && state.clip.count > 1) { if (k === 'l' && state.playing) return; play(); }
             return;
         }
         if (!state.clip) return;

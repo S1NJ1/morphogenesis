@@ -14,8 +14,10 @@
         const base=presets[mode].name;
         let name=base,n=1;
         while(peers.some(l=>l.name===name))name=base+' '+(++n);
+        let detId=saved.id;
+        if(!detId){let k=1;while(peers.some(l=>l.id===mode+'#'+k))k++;detId=mode+'#'+k;}
         const anatomy=saved.anatomy;
-        return {id:saved.id || crypto.randomUUID(), name:saved.name || name, mode,visible:saved.visible!==false,
+        return {id:detId, name:saved.name || name, mode,visible:saved.visible!==false,
             settings:{...presets[mode].defaults,...saved.settings},strokes:saved.strokes || [],anatomy,
             region:Treatments.readRegion(saved.region), asset:typeof saved.asset==='string'?saved.asset:null,
             model:mode==='organic'?{routes:anatomy?.routes || [],edits:anatomy?.edits || [],active:anatomy?.active || null}:null};
@@ -61,7 +63,8 @@
             if(from===to || from<0 || to<0 || to>=layers.length)return;
             layers.splice(to,0,layers.splice(from,1)[0]);panel.draw();showComposite();
         },
-        toggle:id=>{const l=layers.find(l=>l.id===id);l.visible=!l.visible;panel.draw();syncView();showComposite();},
+        toggle:id=>{soloState=null;const l=layers.find(l=>l.id===id);l.visible=!l.visible;panel.draw();syncView();showComposite();},
+        solo:id=>soloLayer(id),
         intensity:(id,value)=>{layers.find(l=>l.id===id).settings.intensity=value;showComposite();},
         rename:(id,name)=>{const l=layers.find(l=>l.id===id);if(!l)return;l.name=name.slice(0,80);panel.draw();buildControls();queueCommit();},
         duplicate:id=>window.TorusLab?.duplicateLayer(id),
@@ -158,6 +161,59 @@
         window.dispatchEvent(new CustomEvent('torus:history'));
         return true;
     }
+    let soloState=null;
+    function soloLayer(id){
+        if(!layers.length)return;
+        if(soloState && soloState.id===id){
+            for(const l of layers) if(soloState.prev.has(l.id)) l.visible=soloState.prev.get(l.id);
+            soloState=null;
+            panel.draw();syncView();showComposite();status('Restored layer visibility');return;
+        }
+        const prev=new Map(layers.map(l=>[l.id,l.visible]));
+        soloState={id,prev};
+        for(const l of layers) l.visible=(l.id===id);
+        panel.draw();syncView();showComposite();
+        const target=layers.find(l=>l.id===id);
+        status(target?'Solo: '+target.name+' (Alt-click eye to restore)':'Solo active');
+    }
+    function restoreState(snap,msg){
+        if(!snap || !Array.isArray(snap.layers))return false;
+        commitNow();
+        soloState=null;
+        history.restoring=true;
+        try{
+            layers=snap.layers.map(s=>({...s,settings:cloneData(s.settings),region:cloneData(s.region),strokes:cloneData(s.strokes),anatomy:cloneData(s.anatomy),model:cloneData(s.model),analysis:null}));
+            selectedId=layers.some(l=>l.id===snap.selectedId)?snap.selectedId:layers[layers.length-1]?.id || null;
+            removed=null;$('restore-layer').hidden=true;boundId=null;
+            bindSelection();showComposite();
+        } finally { history.restoring=false; }
+        commitNow();
+        if(msg)status(msg);
+        return true;
+    }
+    async function renderStack(snap,w,h){
+        if(!state.image || !state.a)return null;
+        const src=T.canvas(w,h);
+        T.context(src).drawImage(state.image,0,0,w,h);
+        const list=(snap?.layers || []).filter(l=>l.visible && (l.settings?.intensity ?? 100)>0);
+        if(!list.length)return src;
+        const hydrated=list.map(raw=>{
+            const l={id:raw.id,mode:raw.mode,name:raw.name,visible:raw.visible,settings:cloneData(raw.settings),
+                strokes:cloneData(raw.strokes || []),anatomy:cloneData(raw.anatomy),model:cloneData(raw.model),
+                region:Treatments.readRegion(cloneData(raw.region)),asset:raw.asset || null,analysis:null};
+            const a=l.mode==='organic' ? {...state.a,guide:guides.rasterize(l.strokes)} : state.a;
+            l.analysis=a;
+            return {...l,analysis:{...a},owner:l};
+        });
+        try {
+            const out=await compositor.render({source:src,w,h,layers:hydrated,preview:true});
+            src.width=src.height=1;
+            return out;
+        } catch(e){
+            src.width=src.height=1;
+            throw e;
+        }
+    }
     window.addEventListener('torus:refresh',()=>{compositor.clear();schedule();});
     function snapshot() {
         saveEditor();
@@ -178,11 +234,11 @@
     function report(msg) { $('notice').textContent = msg; $('notice').hidden = false; clearTimeout(noticeTimeout); noticeTimeout = setTimeout(() => $('notice').hidden = true, 6500); }
     function status(text) { $('status').textContent = state.exporting ? exportStatus : text; }
     let colonyGrowth='';
-    const ready = () => colonyGrowth && !state.map && !state.compare ? status(colonyGrowth) : status(state.map ? maps.find(([id]) => id === state.map)[1] + ' map' : state.compare ? 'Comparing original and texture' : 'Preview ready');
+    const ready = () => colonyGrowth && !state.map && !state.compare ? status(colonyGrowth) : status(state.map ? maps.find(([id]) => id === state.map)[1] + ' map' : state.compare ? (window.TorusVariations?.compareStatus?.() || 'Comparing original and texture') : 'Preview ready');
     let moreOpen=false;
     const choiceLabels={style:{engrave:'Ink',darkfield:'Stain',marble:'Colour',invent:'Colour',optics:'Glow family',print:'Palette',attention:'Periphery'},
         hatch:'Hatching',key:'Key',blend:'Blend',mirror:'Orientation'};
-    function slider(key,label,value,min,max,onchange,format){
+    function slider(key,label,value,min,max,onchange,format,defVal){
         const row = document.createElement('div');
         row.className = 'field';
         row.innerHTML = '<div class="field-line"><label></label><output></output></div><input type="range" step="1">';
@@ -190,10 +246,27 @@
         input.id = 'param-' + key; input.min=min; input.max=max; input.value = value;
         lab.htmlFor = input.id; lab.textContent = label; output.setAttribute('for', input.id);
         const update = () => {
-            input.style.setProperty('--fill', (100*(input.value-min)/(max-min)) + '%');
-            output.textContent = format(Number(input.value));
+            const cur = Number(input.value);
+            input.style.setProperty('--fill', (100*(cur-min)/(max-min)) + '%');
+            output.textContent = format(cur);
             input.setAttribute('aria-valuetext',output.textContent);
+            const changed = defVal !== undefined && Number.isFinite(Number(defVal)) && cur !== Number(defVal);
+            row.classList.toggle('modified', changed);
         };
+        const resetOne = () => {
+            if (defVal === undefined || !Number.isFinite(Number(defVal))) return;
+            const d = Number(defVal);
+            if (Number(input.value) === d) return;
+            input.value = String(d);
+            onchange(d); update();
+            status(label + ' reset to ' + format(d));
+        };
+        if (defVal !== undefined && Number.isFinite(Number(defVal))) {
+            input.title = 'Double-click to reset to default';
+            lab.title = 'Double-click to reset to default';
+            input.ondblclick = resetOne;
+            lab.ondblclick = resetOne;
+        }
         update();
         input.oninput = () => { onchange(Number(input.value)); update(); };
         return row;
@@ -293,7 +366,7 @@
             const fxFormat=window.TorusGfx?.formats[l.mode]?.[key];
             if(isFx && key==='driveAmount' && values.drive==='none')continue;
             const format=fxFormat ? fxFormat : v=>key==='age'?(v < 32 ? 'Exploring' : v < 69 ? 'Feeding' : 'Consolidating')+' · '+v+'%':key==='rotate'||key==='angle'?v+'°':v+'%';
-            $('controls').append(slider(key,label,values[key],min,max,v=>{values[key]=v;changed();},format));
+            $('controls').append(slider(key,label,values[key],min,max,v=>{values[key]=v;changed();},format,p.defaults?.[key]));
         }
         // The first choice and the first three sliders stay in view; the rest fold into More settings.
         {
@@ -504,8 +577,9 @@
             updateMaps();
             resizePlate();
             schedule();
+            soloState=null;
             resetHistory();
-            window.dispatchEvent(new CustomEvent('torus:loaded'));
+            window.dispatchEvent(new CustomEvent('torus:loaded',{detail:{variations:recipe?.variations || null}}));
         }
         catch (e) {
             if (id === loadId) {
@@ -576,12 +650,15 @@
     }
     function studyRecipe() {
         saveEditor();
-        const used=new Set(layers.flatMap(l=>[l.asset,l.region.mask]).filter(Boolean));
+        const varList=window.TorusVariations?.exportData?.() || [];
+        const varAssets=window.TorusVariations?.usedAssetIds?.() || [];
+        const used=new Set([...layers.flatMap(l=>[l.asset,l.region.mask]),...varAssets].filter(Boolean));
         return {name:state.name,depthName:state.depthName,invert:state.a.invert,selectedLayerId:selectedId,
             layers:layers.map(l=>({id:l.id,mode:l.mode,name:l.name,visible:l.visible,settings:{...l.settings},
                 ...(Treatments.hasRegion(l) || l.region.source!=='all'?{region:l.region}:{}),
                 ...(l.asset?{asset:l.asset}:{}),
                 ...(l.mode==='organic'?{strokes:l.strokes,anatomy:l.anatomy}: {})})),
+            ...(varList.length?{variations:varList}:{}),
             assets:[...state.assets.values()].filter(x=>used.has(x.id))};
     }
     $('save-study').onclick=async()=>{
@@ -610,15 +687,17 @@
         } catch(e){ report('Could not send the look. Save the study instead and load it in Morphogenesis.'); console.error(e); }
     };
     const encodePng=c=>new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('PNG encoding failed')),'image/png'));
-    async function exportArtwork(passes=false) {
+    async function exportArtwork(passes=false, bit16=false) {
         if(!state.image || state.exporting || state.loading || (passes && !editingFibre()))return;
         const {image,name}=state, entries=snapshot(), chosen=entries.find(l=>l.id===selectedId);
         const recipe=passes?studyRecipe():null,w=image.naturalWidth,h=image.naturalHeight;
         const progress=msg=>{exportStatus=msg;status('');};
         let finalCanvas,underlay,underlayCanvas;
         state.exporting=true;$('export').disabled=true;$('export-passes').disabled=true;
-        $('export').querySelector('span').textContent='Exporting…';
+        $('export').querySelector('span').textContent=bit16?'Exporting 16-bit…':'Exporting…';
         progress('Rendering full-resolution layers…');
+        const prevGpu=window.TorusTreatmentsGL?.enabled;
+        if(window.TorusTreatmentsGL)window.TorusTreatmentsGL.enabled=false; // exact bit-identical CPU master export
         try {
             await waitFrame();
             const lower=passes?entries.slice(0,entries.indexOf(chosen)):[];
@@ -630,11 +709,12 @@
                     if(l.id!==chosen.id)return;
                     underlayCanvas=T.canvas(w,h);T.context(underlayCanvas).drawImage(plate,0,0);underlay=underlayCanvas;
                 }:null});
-            progress('Encoding PNG…');
+            progress(bit16?'Encoding 16-bit PNG (sRGB)…':'Encoding PNG…');
             const base=name.replace(/\.[^.]+$/,'');
             if(!passes){
                 const suffix=entries.length===1?({dither:'cyber-dither',sacred:'cyber-sacred',organic:'physarum-organic'})[entries[0].mode] || entries[0].mode:'layer-stack';
-                download(await encodePng(finalCanvas),base+'-'+suffix+'.png');
+                const blob=bit16 && window.TorusPNG16 ? await window.TorusPNG16.encode(finalCanvas) : await encodePng(finalCanvas);
+                download(blob,base+'-'+suffix+(bit16?'-16bit':'')+'.png');
             } else {
                 if(!underlay){underlayCanvas=await compositor.render({source:image,w,h,layers:lower});underlay=underlayCanvas;}
                 const mat=await resolveMaterial(chosen,w,h,true);
@@ -644,10 +724,11 @@
             }
         } catch(error){report((passes?'Pass export':'PNG export')+' could not finish. '+error.message);console.error(error);}
         finally {
+            if(window.TorusTreatmentsGL && prevGpu!==undefined)window.TorusTreatmentsGL.enabled=prevGpu;
             if(finalCanvas)finalCanvas.width=finalCanvas.height=1;
             if(underlayCanvas)underlayCanvas.width=underlayCanvas.height=1;
             state.exporting=false;$('export').disabled=state.loading || !state.a;
-            $('export').querySelector('span').textContent='Export PNG';syncView();ready();
+            $('export').querySelector('span').textContent='Export';syncView();ready();
         }
     }
     $('export-passes').onclick=()=>exportArtwork(true);
@@ -775,8 +856,10 @@
     window.TorusLab={state,presets,layers:()=>layers,active,select:id=>selectLayer(id),addLayer:addLayerOf,
         removeLayer:id=>panelRemove(id),
         duplicateLayer:id=>{const l=layers.find(x=>x.id===id);if(!l)return;saveEditor();const c=makeLayer(l.mode,{...cloneData({settings:l.settings,region:l.region,strokes:l.strokes,anatomy:l.anatomy}),name:l.name+' copy',asset:l.asset,visible:l.visible},layers);layers.splice(layers.indexOf(l)+1,0,c);selectedId=c.id;bindSelection();showComposite();},
+        soloLayer,get soloId(){return soloState?.id || null;},
+        captureState,restoreState,stateKey:snap=>keyOf(snap || captureState()),renderStack,downloadBlob:download,
         undo:()=>stepHistory(-1),redo:()=>stepHistory(1),canUndo:()=>history.index>0,canRedo:()=>history.index<history.stack.length-1,
-        exportPng:()=>exportArtwork(),exportPasses:()=>exportArtwork(true),open:()=>$('image-input').click(),saveStudy:()=>$('save-study').click(),
+        exportPng:()=>exportArtwork(),exportPng16:()=>exportArtwork(false,true),exportPasses:()=>exportArtwork(true),open:()=>$('image-input').click(),saveStudy:()=>$('save-study').click(),
         placeImage:()=>compose.chooseAsset(null),compose,schedule,refresh:()=>{compositor.clear();schedule();},buildControls:()=>buildControls(),
         drawPanel:()=>panel.draw(),status:t=>status(t),report,ready:()=>ready(),resizePlate:()=>resizePlate(),
         setPreviewLong,get previewLong(){return previewLong;},source:()=>sourcePreview,commit:()=>commitNow(),
